@@ -1,0 +1,22 @@
+{
+  "name": "galaxy-graph",
+  "version": "0.1.0",
+  "description": "星系關聯圖：把 Obsidian 筆記的關聯圖畫成星球和星系。",
+  "main": "main.js",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production && node esbuild.demo.mjs",
+    "test": "node --test --experimental-strip-types --no-warnings tests/graph.test.ts tests/layout.test.ts tests/camera.test.ts"
+  },
+  "author": "page-369",
+  "license": "UNLICENSED",
+  "private": true,
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "builtin-modules": "^3.3.0",
+    "esbuild": "0.25.0",
+    "obsidian": "latest",
+    "tslib": "2.8.1",
+    "typescript": "5.9.3"
+  }
+}

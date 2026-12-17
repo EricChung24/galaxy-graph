@@ -1,0 +1,310 @@
+import { ItemView, MarkdownView, Notice, TFile, getAllTags, setIcon, type WorkspaceLeaf } from "obsidian";
+import { buildGraph, neighborhood, subgraph, type FileInfo, type Graph } from "./graph.ts";
+import { ago, monthLabel } from "./time.ts";
+import { computeLayout, computeLocalLayout, STYLE_LABELS, STYLES, type Layout, type StyleChoice } from "./layout.ts";
+import { GalaxyRenderer, prefersReducedMotion, type LinkMode } from "./render.ts";
+import { isExcluded } from "./settings.ts";
+import { GALAXY_TOUR, showTour } from "./tour.ts";
+import type GalaxyGraphPlugin from "./main.ts";
+
+export const VIEW_TYPE = "galaxy-graph-view";
+
+type Mode = "global" | "local";
+
+export class GalaxyView extends ItemView {
+  private renderer: GalaxyRenderer | null = null;
+  private full: Graph | null = null;
+  private shown: Graph | null = null;
+  private layout: Layout | null = null;
+  private mode: Mode = "global";
+  private localPath: string | null = null;
+  private style: StyleChoice;
+  private stage!: HTMLElement;
+  private legendEl!: HTMLElement;
+  private card!: HTMLElement;
+  private banner!: HTMLElement;
+  private countEl!: HTMLElement;
+  private bannerTimer = 0;
+  private tlEl!: HTMLElement;
+  private replayBtn!: HTMLElement;
+
+  constructor(leaf: WorkspaceLeaf, private plugin: GalaxyGraphPlugin) {
+    super(leaf);
+    this.style = plugin.settings.style;
+  }
+
+  getViewType() { return VIEW_TYPE; }
+  getDisplayText() { return this.mode === "local" ? "星系關聯圖（目前筆記）" : "星系關聯圖"; }
+  getIcon() { return "orbit"; }
+
+  async onOpen() {
+    const root = this.contentEl;
+    root.empty();
+    root.addClass("gg-root");
+    if (prefersReducedMotion()) root.addClass("gg-reduced");
+    root.toggleClass("gg-plain", !this.plugin.settings.handwriting);
+    this.stage = root.createDiv({ cls: "gg-stage" });
+    this.buildToolbar(root);
+    this.legendEl = root.createDiv({ cls: "gg-legend" });
+    this.card = root.createDiv({ cls: "gg-card" });
+    this.banner = root.createDiv({ cls: "gg-banner" });
+    this.tlEl = root.createDiv({ cls: "gg-timeline" });
+    const s = this.plugin.settings;
+    this.renderer = new GalaxyRenderer(this.stage, {
+      rotate: s.rotate, twinkle: s.twinkle, linkMode: s.linkMode, labels: s.labels, speed: s.speed,
+      comets: s.comets, recentDays: s.recentDays,
+    }, {
+      onTimeline: (at, born, done) => this.showTimeline(at, born, done),
+      onOpen: (path, newTab) => this.openNote(path, newTab),
+      onFocus: (path) => this.showCard(path),
+    });
+    if (this.renderer.opts.reducedMotion) this.renderer.setOptions({ rotate: false, twinkle: false });
+    this.app.workspace.onLayoutReady(() => {
+      this.rebuild({ intro: true });
+      if (!this.plugin.settings.seenTour) window.setTimeout(() => this.tour(), 1600);
+    });
+    this.registerEvent(this.app.workspace.on("active-leaf-change", () => {
+      if (this.mode !== "local") return;
+      const f = this.app.workspace.getActiveFile();
+      if (f && f.extension === "md" && f.path !== this.localPath) {
+        this.localPath = f.path;
+        this.showLocal(true);
+      }
+    }));
+  }
+
+  async onClose() {
+    this.renderer?.destroy();
+    this.renderer = null;
+    window.clearTimeout(this.bannerTimer);
+  }
+
+  // ---------- 介面 ----------
+  private buildToolbar(root: HTMLElement) {
+    const bar = root.createDiv({ cls: "gg-toolbar" });
+    const seg = bar.createDiv({ cls: "gg-seg" });
+    const bGlobal = seg.createEl("button", { text: "全庫", cls: "is-active" });
+    const bLocal = seg.createEl("button", { text: "目前筆記" });
+    const setSeg = (m: Mode) => { bGlobal.toggleClass("is-active", m === "global"); bLocal.toggleClass("is-active", m === "local"); };
+    bGlobal.onclick = () => { this.mode = "global"; setSeg("global"); this.rebuild({ intro: true }); };
+    bLocal.onclick = () => {
+      const f = this.app.workspace.getActiveFile() ?? this.lastMarkdown();
+      if (!f) { new Notice("先打開一篇筆記，再切到「目前筆記」"); return; }
+      this.mode = "local"; this.localPath = f.path; setSeg("local"); this.showLocal(true);
+    };
+
+    const style = bar.createEl("select", { cls: "dropdown gg-select", attr: { "aria-label": "星系樣式" } });
+    (["mixed", ...STYLES] as StyleChoice[]).forEach((k) => style.createEl("option", { text: STYLE_LABELS[k], value: k }));
+    style.value = this.style;
+    style.onchange = () => this.setStyle(style.value as StyleChoice);
+
+    const links = bar.createEl("select", { cls: "dropdown gg-select", attr: { "aria-label": "星軌" } });
+    ([["all", "全部星軌"], ["within", "只看星系內"], ["none", "隱藏星軌"]] as [LinkMode, string][])
+      .forEach(([v, t]) => links.createEl("option", { text: t, value: v }));
+    links.value = this.plugin.settings.linkMode;
+    links.onchange = () => this.renderer?.setOptions({ linkMode: links.value as LinkMode });
+
+    const spin = this.iconButton(bar, "rotate-cw", "公轉 開／關");
+    spin.toggleClass("is-active", !!this.renderer?.opts.rotate || this.plugin.settings.rotate);
+    spin.onclick = () => {
+      const on = !this.renderer?.opts.rotate;
+      this.renderer?.setOptions({ rotate: on });
+      spin.toggleClass("is-active", on);
+    };
+
+    const search = bar.createEl("input", { cls: "gg-search", attr: { type: "search", placeholder: "找星球…", "aria-label": "找星球" } });
+    search.oninput = () => {
+      const n = this.renderer?.setSearch(search.value) ?? 0;
+      this.countEl.setText(search.value.trim() ? `${n} 顆` : "");
+    };
+    search.onkeydown = (e) => {
+      if (e.key === "Enter") { const i = this.renderer?.firstMatch() ?? -1; if (i >= 0) this.renderer?.focusNode(i); }
+      if (e.key === "Escape") { search.value = ""; search.oninput?.(new Event("input")); }
+    };
+    this.countEl = bar.createSpan({ cls: "gg-count" });
+
+    this.replayBtn = this.iconButton(bar, "history", "時間回放：看星系怎麼長出來");
+    this.replayBtn.onclick = () => this.replay();
+    const shot = this.iconButton(bar, "camera", "存成圖片");
+    shot.onclick = () => void this.snapshot();
+
+    const fit = this.iconButton(bar, "maximize", "看全部");
+    fit.onclick = () => this.renderer?.fit();
+    const refresh = this.iconButton(bar, "refresh-cw", "重新整理");
+    refresh.onclick = () => this.rebuild({ intro: true });
+    const help = this.iconButton(bar, "help-circle", "怎麼使用");
+    help.onclick = () => this.tour();
+  }
+
+  replay() {
+    const r = this.renderer;
+    if (!r) return;
+    if (r.replaying) { r.stopTimeline(); return; }
+    if (!r.replayTimeline()) { new Notice("這些筆記沒有建立時間，沒辦法回放"); return; }
+    this.replayBtn.addClass("is-active");
+  }
+
+  private showTimeline(at: number, born: number, done: boolean) {
+    if (done) {
+      this.replayBtn?.removeClass("is-active");
+      this.tlEl.removeClass("is-on");
+      if (at) this.flash(`回放完畢・${born} 顆星球`);
+      return;
+    }
+    const total = this.shown?.nodes.length || 1;
+    this.tlEl.empty();
+    this.tlEl.createDiv({ cls: "gg-tl-date", text: monthLabel(at) });
+    this.tlEl.createDiv({ cls: "gg-tl-count", text: `${born} 顆星球` });
+    const bar = this.tlEl.createDiv({ cls: "gg-tl-bar" });
+    bar.createDiv().style.width = `${(born / total) * 100}%`;
+    this.tlEl.addClass("is-on");
+  }
+
+  async snapshot() {
+    const blob = await this.renderer?.snapshot();
+    if (!blob) { new Notice("沒辦法存成圖片"); return; }
+    const folder = this.plugin.settings.snapshotFolder.replace(/^\/+|\/+$/g, "") || "星系截圖";
+    if (!this.app.vault.getAbstractFileByPath(folder)) await this.app.vault.createFolder(folder);
+    const d = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const name = `${folder}/星系 ${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.png`;
+    await this.app.vault.createBinary(name, await blob.arrayBuffer());
+    this.flash("已存成圖片");
+    new Notice(`星空截圖存在「${name}」`);
+  }
+
+  tour() {
+    showTour(this.contentEl, GALAXY_TOUR, () => {
+      this.plugin.settings.seenTour = true;
+      void this.plugin.saveData(this.plugin.settings);
+    });
+  }
+
+  private iconButton(parent: HTMLElement, icon: string, label: string) {
+    const b = parent.createEl("button", { cls: "gg-icon clickable-icon", attr: { "aria-label": label } });
+    setIcon(b, icon);
+    return b;
+  }
+
+  private flash(text: string) {
+    this.banner.setText(text);
+    this.banner.removeClass("is-on");
+    void this.banner.offsetWidth; // 重新觸發動畫
+    this.banner.addClass("is-on");
+    window.clearTimeout(this.bannerTimer);
+    this.bannerTimer = window.setTimeout(() => this.banner.removeClass("is-on"), 1600);
+  }
+
+  private renderLegend() {
+    const g = this.shown, L = this.layout;
+    this.legendEl.empty();
+    if (!g || !L) return;
+    const list = g.galaxies.slice(0, 12);
+    list.forEach((gal, i) => {
+      const row = this.legendEl.createEl("button", { cls: "gg-legend-row" });
+      row.style.setProperty("--gg-hue", String(L.galaxies[i].hue));
+      row.style.setProperty("--gg-delay", `${i * 45}ms`);
+      row.createSpan({ cls: "gg-dot" });
+      row.createSpan({ cls: "gg-legend-name", text: gal.name });
+      row.createSpan({ cls: "gg-legend-n", text: String(gal.nodes.length) });
+      row.onclick = () => this.renderer?.flyToGalaxy(i);
+    });
+    if (g.galaxies.length > list.length) this.legendEl.createDiv({ cls: "gg-legend-more", text: `還有 ${g.galaxies.length - list.length} 個星系` });
+  }
+
+  private showCard(path: string | null) {
+    const g = this.shown;
+    if (!path || !g) { this.card.removeClass("is-on"); return; }
+    const n = g.nodes.find((d) => d.path === path);
+    if (!n) return;
+    this.card.empty();
+    this.card.style.setProperty("--gg-hue", String(this.layout?.galaxies[n.group]?.hue ?? 210));
+    this.card.createDiv({ cls: "gg-card-galaxy", text: g.galaxies[n.group]?.name ?? "" });
+    this.card.createDiv({ cls: "gg-card-title", text: n.title });
+    const when = n.mtime ? `・${ago(n.mtime, Date.now())}修改` : "";
+    const kind = n.degree === 0 ? "流浪彗星（還沒有連結）" : `${n.degree} 條星軌`;
+    this.card.createDiv({ cls: "gg-card-meta", text: `${kind}${when}${n.tags.length ? "・" + n.tags.slice(0, 3).join(" ") : ""}` });
+    const row = this.card.createDiv({ cls: "gg-card-actions" });
+    row.createEl("button", { text: "開啟筆記", cls: "mod-cta" }).onclick = () => this.openNote(n.path, false);
+    row.createEl("button", { text: "以它為中心" }).onclick = () => {
+      this.mode = "local"; this.localPath = n.path;
+      this.contentEl.querySelectorAll(".gg-seg button").forEach((b, i) => b.toggleClass("is-active", i === 1));
+      this.showLocal(true);
+    };
+    this.card.removeClass("is-on");
+    void this.card.offsetWidth;
+    this.card.addClass("is-on");
+  }
+
+  // ---------- 資料 ----------
+  private collect(): Graph {
+    const s = this.plugin.settings;
+    const files: FileInfo[] = this.app.vault.getMarkdownFiles()
+      .filter((f) => !isExcluded(f.path, s.excludeFolders))
+      .map((f) => {
+        const cache = this.app.metadataCache.getFileCache(f);
+        return { path: f.path, tags: cache ? getAllTags(cache) ?? [] : [], ctime: f.stat.ctime, mtime: f.stat.mtime };
+      });
+    return buildGraph(files, this.app.metadataCache.resolvedLinks, {
+      groupBy: s.groupBy, includeOrphans: s.includeOrphans, maxGalaxies: s.maxGalaxies,
+    });
+  }
+
+  /** 筆記庫有變動時重畫；intro=true 時播放進場動畫 */
+  rebuild(how: { intro?: boolean } = {}) {
+    if (!this.renderer) return;
+    this.full = this.collect();
+    if (this.mode === "local") { this.showLocal(!!how.intro); return; }
+    this.shown = this.full;
+    this.layout = computeLayout(this.full, this.style);
+    this.renderer.setData(this.full, this.layout, { intro: !!how.intro, keepCamera: !how.intro });
+    this.renderLegend();
+    if (how.intro) this.flash(`${this.full.galaxies.length} 個星系・${this.full.nodes.length} 顆星球`);
+  }
+
+  private showLocal(intro: boolean) {
+    if (!this.renderer) return;
+    if (!this.full) this.full = this.collect();
+    const g = this.full;
+    const c = g.nodes.find((n) => n.path === this.localPath);
+    if (!c) { new Notice("這篇筆記不在星圖裡（可能被排除了）"); return; }
+    const dist = neighborhood(g, c.id, this.plugin.settings.localDepth);
+    const ids = [...dist.keys()];
+    const { graph } = subgraph(g, ids);
+    const localDist = new Map<number, number>();
+    ids.forEach((id, i) => localDist.set(i, dist.get(id)!));
+    this.shown = graph;
+    this.layout = computeLocalLayout(graph, 0, localDist);
+    this.renderer.setData(graph, this.layout, { intro });
+    this.renderLegend();
+    this.flash(`以「${c.title}」為太陽`);
+  }
+
+  setStyle(style: StyleChoice) {
+    this.style = style;
+    if (this.mode !== "global" || !this.full || !this.renderer) return;
+    this.layout = computeLayout(this.full, style);
+    this.renderer.setLayout(this.layout);
+    this.renderLegend();
+    this.flash(STYLE_LABELS[style]);
+  }
+
+  private lastMarkdown(): TFile | null {
+    const v = this.app.workspace.getActiveViewOfType(MarkdownView);
+    return v?.file ?? null;
+  }
+
+  private async openNote(path: string, newTab: boolean) {
+    const f = this.app.vault.getAbstractFileByPath(path);
+    if (!(f instanceof TFile)) return;
+    const leaf = newTab || this.plugin.settings.openInNewTab ? this.app.workspace.getLeaf("tab") : this.app.workspace.getLeaf(false);
+    await leaf.openFile(f);
+  }
+
+  applySettings() {
+    const s = this.plugin.settings;
+    this.contentEl.toggleClass("gg-plain", !s.handwriting);
+    this.renderer?.setOptions({ twinkle: s.twinkle, labels: s.labels, speed: s.speed, comets: s.comets, recentDays: s.recentDays });
+    this.rebuild({ intro: false });
+  }
+}
