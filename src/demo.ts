@@ -35,9 +35,10 @@ export function mount(el: HTMLElement, opts: { font?: string; onFocus?: (title: 
     replay() { r.setData(graph, layout, { intro: true }); },
     timeline() { if (r.replaying) { r.stopTimeline(); return false; } return r.replayTimeline(8); },
     onTimeline(fn: (label: string, born: number, total: number, done: boolean) => void) { timelineFn = fn; },
-    async snapshot() {
+    async snapshot(save?: (blob: Blob, name: string) => Promise<boolean>) {
       const b = await r.snapshot();
       if (!b) return false;
+      if (save) return save(b, "galaxy-graph.png");
       const a = el.ownerDocument.createElement("a");
       a.href = URL.createObjectURL(b);
       a.download = "galaxy-graph.png";
