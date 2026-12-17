@@ -51,7 +51,6 @@ export class GalaxyRenderer {
   private alpha = new Float32Array(0); // 進場透明度
   private recent = new Set<number>();      // 最近修改過的星球
   private timeline: { start: number; dur: number; from: number; to: number } | null = null;
-  private born = 0;
   private dpos = new Float32Array(0);  // 星塵位置
   private dustFade = 1;
   private orbitT = 0;
@@ -80,14 +79,15 @@ export class GalaxyRenderer {
   private pointers = new Map<number, { x: number; y: number }>();
   private down: { x: number; y: number; t: number; moved: boolean } | null = null;
   private pinch: { d: number; k: number } | null = null;
-  private mouse = { x: -1, y: -1 };
   private ro: ResizeObserver | null = null;
   private font = "system-ui, sans-serif";
   private destroyed = false;
   private cost = 0;          // 最近每格的繪圖時間（毫秒），太慢時自動降低細節
   opts: RenderOptions;
+  private win: Window;
 
   constructor(private host: HTMLElement, opts: Partial<RenderOptions> = {}, private cb: RenderCallbacks = {}) {
+    this.win = host.ownerDocument.defaultView ?? window;
     const reduced = opts.reducedMotion ?? prefersReducedMotion(host.ownerDocument.defaultView ?? window);
     this.opts = {
       rotate: !reduced, twinkle: !reduced, linkMode: "all", labels: true, speed: 1, reducedMotion: reduced, wheelNeedsFocus: false,
@@ -103,7 +103,7 @@ export class GalaxyRenderer {
     const ff = host.ownerDocument.defaultView?.getComputedStyle(host).fontFamily;
     if (ff) this.font = ff;
     // 網路字型載好後重畫一次，名稱才會用上手寫字
-    (host.ownerDocument as Document).fonts?.ready?.then(() => this.kick());
+    void host.ownerDocument.fonts?.ready.then(() => this.kick());
     this.bind();
     this.resize();
     if (typeof ResizeObserver !== "undefined") {
@@ -139,7 +139,7 @@ export class GalaxyRenderer {
     this.draw.set(this.pos);
     this.dpos = new Float32Array(2 * layout.dust.length);
     if (!how.keepCamera) {
-      this.cam = fitBounds(layout.bounds, this.w || 800, this.h || 600);
+      this.cam = this.w >= 40 && this.h >= 40 ? fitBounds(layout.bounds, this.w, this.h) : fitBounds(layout.bounds, 800, 600);
       this.camAnim = null;
     }
     this.intro = intro && !this.opts.reducedMotion ? { start: now(), dur: 1500 } : null;
@@ -280,7 +280,8 @@ export class GalaxyRenderer {
     const dpr = Math.min(2, (this.host.ownerDocument.defaultView ?? window).devicePixelRatio || 1);
     const w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
     if (w === this.w && h === this.h && dpr === this.dpr) return;
-    const first = this.w === 0;
+    // 分頁還沒顯示時寬高是 0；等到第一次拿到真正的大小再把鏡頭對準全部星系
+    const first = this.w < 40 || this.h < 40;
     this.w = w; this.h = h; this.dpr = dpr;
     this.canvas.width = Math.round(w * dpr);
     this.canvas.height = Math.round(h * dpr);
@@ -288,13 +289,13 @@ export class GalaxyRenderer {
     this.canvas.style.height = h + "px";
     this.makeStars();
     this.bg = null;
-    if (first && this.layout) this.cam = fitBounds(this.layout.bounds, w, h);
+    if (first && w >= 40 && h >= 40 && this.layout && this.focus < 0) { this.cam = fitBounds(this.layout.bounds, w, h); this.camAnim = null; }
     this.kick();
   }
 
   destroy(): void {
     this.destroyed = true;
-    cancelAnimationFrame(this.raf);
+    this.win.cancelAnimationFrame(this.raf);
     this.ro?.disconnect();
     this.canvas.remove();
   }
@@ -304,7 +305,7 @@ export class GalaxyRenderer {
     this.dirty = true;
     if (this.raf || this.destroyed) return;
     this.last = now();
-    this.raf = requestAnimationFrame(this.frame);
+    this.raf = this.win.requestAnimationFrame(this.frame);
   }
 
   private animating(): boolean {
@@ -328,7 +329,7 @@ export class GalaxyRenderer {
     this.render(t);
     this.cost = this.cost * 0.9 + (performance.now() - r0) * 0.1;
     this.dirty = false;
-    if (this.animating() || this.dirty) this.raf = requestAnimationFrame(this.frame);
+    if (this.animating() || this.dirty) this.raf = this.win.requestAnimationFrame(this.frame);
   };
 
   // ---------- 每一格的更新 ----------
@@ -401,8 +402,7 @@ export class GalaxyRenderer {
           }
         }
       }
-      this.born = born;
-      if (p >= 1) { this.timeline = null; this.alpha.fill(1); this.born = nodes.length; }
+      if (p >= 1) { this.timeline = null; this.alpha.fill(1); }
       this.cb.onTimeline?.(at, p >= 1 ? nodes.length : born, p >= 1);
     }
 
@@ -518,7 +518,7 @@ export class GalaxyRenderer {
       let a = this.alpha[i] * (lit ? 1 : dimmed);
       if (a <= 0.01) continue;
       const hue = L.galaxies[g.nodes[i].group]?.hue ?? 210;
-      if (r < 1.8) {
+      if (r < (heavy ? 2.6 : 1.8)) {
         const tw = this.opts.twinkle && !this.opts.reducedMotion ? 0.75 + 0.25 * Math.sin(t / 420 + i * 1.7) : 1;
         ctx.globalAlpha = a * tw;
         ctx.fillStyle = `hsl(${hue},75%,78%)`;
@@ -616,7 +616,8 @@ export class GalaxyRenderer {
       ctx.strokeStyle = `hsla(${L.galaxies[gi].hue},80%,72%,${(busy ? 0.14 : 0.22) * dim * intro})`;
       ctx.beginPath(); list.forEach(seg); ctx.stroke();
     });
-    if (cross.length) {
+    // 很忙的大圖：跨星系的星軌只是淡淡一層霧，太慢時先省掉
+    if (cross.length && !(busy && this.cost > 22 && !hot)) {
       ctx.strokeStyle = `rgba(190,205,255,${0.065 * dim * intro})`;
       ctx.beginPath(); cross.forEach(seg); ctx.stroke();
     }
@@ -936,7 +937,6 @@ export class GalaxyRenderer {
     });
     c.addEventListener("pointermove", (e) => {
       const [x, y] = this.local(e);
-      this.mouse = { x, y };
       const prev = this.pointers.get(e.pointerId);
       if (prev) {
         const dx = x - prev.x, dy = y - prev.y;

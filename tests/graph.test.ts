@@ -86,6 +86,10 @@ test("時間回放：起訖、已誕生數量、最近修改", async () => {
   const recent = recentIds(g, now, 7).map((i) => g.nodes[i].path).sort();
   assert.deepEqual(recent, ["A/a.md", "B/c.md"]);
   assert.deepEqual(recentIds(g, now, 0), []);
+  // 只留最新的幾顆
+  const top1 = recentIds(g, now, 7, 1);
+  assert.equal(top1.length, 1);
+  assert.equal(top1[0], recentIds(g, now, 7).map((i) => g.nodes[i]).sort((a, b) => (b.mtime ?? 0) - (a.mtime ?? 0))[0].id);
   const none = buildGraph([{ path: "x.md", tags: [] }], {}, { groupBy: "folder", includeOrphans: true, maxGalaxies: 10 });
   assert.equal(timeSpan(none), null);
 });

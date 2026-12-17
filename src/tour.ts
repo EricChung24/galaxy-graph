@@ -8,7 +8,7 @@ export const GALAXY_TOUR: TourStep[] = [
   { art: "styles", title: "換個樣子", text: "上方選單有 6 種星系可以換。切到「目前筆記」，正在看的筆記會變成太陽，相關筆記繞著它轉。" },
 ];
 
-export function showTour(parent: HTMLElement, steps: TourStep[], onDone: () => void): void {
+export function showTour(parent: HTMLElement, steps: TourStep[], onDone: () => void): () => void {
   const doc = parent.ownerDocument;
   const el = (tag: string, cls: string, text?: string) => {
     const e = doc.createElement(tag);
@@ -23,11 +23,11 @@ export function showTour(parent: HTMLElement, steps: TourStep[], onDone: () => v
   wrap.appendChild(card);
   parent.appendChild(wrap);
   let i = 0;
-  const close = () => {
+  const close = (finished = true) => {
     wrap.classList.add("is-leaving");
     doc.removeEventListener("keydown", onKey, true);
     window.setTimeout(() => wrap.remove(), 300);
-    onDone();
+    if (finished) onDone();
   };
   const onKey = (e: KeyboardEvent) => {
     if (e.key === "Escape") { e.preventDefault(); close(); }
@@ -49,7 +49,7 @@ export function showTour(parent: HTMLElement, steps: TourStep[], onDone: () => v
     card.appendChild(dots);
     const row = el("div", "gg-tour-actions");
     const skip = el("button", "gg-tour-skip", "略過") as HTMLButtonElement;
-    skip.onclick = close;
+    skip.onclick = () => close();
     row.appendChild(skip);
     if (i > 0) {
       const back = el("button", "", "上一步") as HTMLButtonElement;
@@ -66,4 +66,5 @@ export function showTour(parent: HTMLElement, steps: TourStep[], onDone: () => v
     next.focus();
   };
   draw();
+  return () => { if (wrap.isConnected) close(false); };
 }

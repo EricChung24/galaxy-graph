@@ -214,8 +214,13 @@ export function bornBy(g: Graph, at: number): number {
 }
 
 /** 最近 days 天內修改過的星球 */
-export function recentIds(g: Graph, now: number, days: number): number[] {
-  if (days <= 0) return [];
+/** 最近幾天修改過的星球（最多 max 顆，取最新的；整個庫剛匯入或同步時才不會全部一起發光） */
+export function recentIds(g: Graph, now: number, days: number, max = 40): number[] {
+  if (days <= 0 || max <= 0) return [];
   const since = now - days * 86400000;
-  return g.nodes.filter((n) => n.mtime && n.mtime >= since).map((n) => n.id);
+  return g.nodes
+    .filter((n) => n.mtime && n.mtime >= since)
+    .sort((a, b) => (b.mtime ?? 0) - (a.mtime ?? 0))
+    .slice(0, max)
+    .map((n) => n.id);
 }

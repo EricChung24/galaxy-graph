@@ -121,7 +121,7 @@ export function galaxyOrbits(
     const arms = 2 + (seed % 3);
     const wind = 3.2 + r() * 1.6;
     order.forEach((id, i) => {
-      if (i === 0) return put(id, {});
+      if (i === 0) { put(id, {}); return; }
       const t = i / Math.max(1, n - 1);
       const rad = R * (0.1 + 0.9 * Math.sqrt(t));
       const arm = i % arms;
@@ -135,7 +135,7 @@ export function galaxyOrbits(
   } else if (style === "elliptical") {
     const e = 0.55 + r() * 0.25;
     order.forEach((id, i) => {
-      if (i === 0) return put(id, { phi: tilt });
+      if (i === 0) { put(id, { phi: tilt }); return; }
       const rad = Math.min(R, Math.abs(gauss(r)) * R * 0.42 + R * 0.05);
       put(id, { r: rad, e, phi: tilt, a0: r() * TAU, w: base * 1.4 / (0.35 + rad / R) });
     });
@@ -144,7 +144,7 @@ export function galaxyOrbits(
     const e = 0.38 + r() * 0.2;
     const per = Math.ceil((n - 1) / ringCount);
     order.forEach((id, i) => {
-      if (i === 0) return put(id, { phi: tilt });
+      if (i === 0) { put(id, { phi: tilt }); return; }
       const ring = Math.floor((i - 1) / per);
       const idx = (i - 1) % per;
       const rad = R * (0.42 + 0.55 * ((ring + 1) / ringCount)) + gauss(r) * R * 0.025;
@@ -182,7 +182,7 @@ export function galaxyOrbits(
     const orbitsN = Math.min(9, Math.max(1, Math.ceil(Math.sqrt(n - 1))));
     const per = Math.ceil((n - 1) / orbitsN);
     order.forEach((id, i) => {
-      if (i === 0) return put(id, {});
+      if (i === 0) { put(id, {}); return; }
       const k = Math.floor((i - 1) / per);
       const idx = (i - 1) % per;
       const rad = R * (0.22 + 0.76 * ((k + 1) / orbitsN));
@@ -200,7 +200,7 @@ export function computeLayout(g: Graph, choice: StyleChoice, seed = 369): Layout
   const degrees = g.nodes.map((n) => n.degree);
   const radii = g.galaxies.map((gal) => galaxyRadius(gal.nodes.length));
   const centers = placeGalaxies(radii, seed);
-  const orbits: Orbit[] = new Array(g.nodes.length);
+  const orbits = new Array<Orbit>(g.nodes.length);
   const galaxies: GalaxyPlace[] = g.galaxies.map((gal, i) => {
     const style = styleFor(gal.name, choice);
     const R = radii[i];
@@ -219,7 +219,7 @@ export function computeLayout(g: Graph, choice: StyleChoice, seed = 369): Layout
 /** 本地模式：目前筆記是太陽，第一層鄰居是內圈行星，第二層是外圈小行星帶 */
 export function computeLocalLayout(g: Graph, center: number, dist: Map<number, number>, seed = 369): Layout {
   const r = rng(seed);
-  const orbits: Orbit[] = new Array(g.nodes.length);
+  const orbits = new Array<Orbit>(g.nodes.length);
   const ring1 = [...dist.entries()].filter(([, d]) => d === 1).map(([id]) => id)
     .sort((a, b) => g.nodes[b].degree - g.nodes[a].degree || a - b);
   const ring2 = [...dist.entries()].filter(([, d]) => d >= 2).map(([id]) => id).sort((a, b) => a - b);
@@ -244,11 +244,11 @@ export function computeLocalLayout(g: Graph, center: number, dist: Map<number, n
     orbits[id] = mk({ r: rad, a0: r() * TAU, w: base * 0.5, size: planetSize(g.nodes[id].degree) * 0.75 });
   });
   const galaxies: GalaxyPlace[] = g.galaxies.map((gal, i) => ({
-    x: 0, y: 0, R: R2 + 60, style: "solar" as StyleName, hue: galaxyHue(i, gal.name),
+    x: 0, y: 0, R: R2 + 60, style: "solar", hue: galaxyHue(i, gal.name),
   }));
   const R = R2 + 60;
   // 本地模式的星塵：外圈一條小行星帶
-  const belt = galaxyOrbits(Array.from({ length: 260 }, (_, i) => i), new Array(260).fill(0), "ring", R2 * 1.05, seed + 7);
+  const belt = galaxyOrbits(Array.from({ length: 260 }, (_, i) => i), new Array<number>(260).fill(0), "ring", R2 * 1.05, seed + 7);
   const dust = belt.map((o) => ({ ...o, gx: 0, gy: 0, e: 0.9, phi: 0.25, w: base * 0.35, size: 1 }));
   return { orbits, galaxies, dust, dustGalaxy: new Uint16Array(dust.length), bounds: { minX: -R, minY: -R, maxX: R, maxY: R } };
 }
@@ -264,7 +264,7 @@ export function makeDust(gals: GalaxyPlace[], counts: number[], seed: number): {
   gals.forEach((gal, gi) => {
     const n = Math.max(30, Math.round(want[gi] * scale * (gal.style === "solar" ? 0.6 : 1)));
     const ids = Array.from({ length: n }, (_, i) => i);
-    const os = galaxyOrbits(ids, new Array(n).fill(0), gal.style, gal.R * 1.08, (seed * 31 + gi * 977) >>> 0);
+    const os = galaxyOrbits(ids, new Array<number>(n).fill(0), gal.style, gal.R * 1.08, (seed * 31 + gi * 977) >>> 0);
     const r = rng(seed + gi * 13);
     os.forEach((o) => {
       dust.push({ ...o, gx: gal.x, gy: gal.y, size: 0.6 + r() * 1.1 });

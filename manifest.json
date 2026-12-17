@@ -3,7 +3,7 @@
   "name": "Galaxy Graph",
   "version": "0.1.0",
   "minAppVersion": "1.4.0",
-  "description": "把關聯圖畫成星空：筆記是星球，資料夾是星系，連結是星軌。6 種星系樣式，可拖曳縮放，點星球開筆記。",
+  "description": "把關聯圖畫成星空：筆記是星球，資料夾是星系，連結是星軌。6 種星系樣式，可拖曳縮放，點星球開筆記.",
   "author": "page-369",
   "authorUrl": "https://github.com/EricChung24",
   "isDesktopOnly": false

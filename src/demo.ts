@@ -43,7 +43,7 @@ export function mount(el: HTMLElement, opts: { font?: string; onFocus?: (title: 
       a.href = URL.createObjectURL(b);
       a.download = "galaxy-graph.png";
       a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      window.setTimeout(() => URL.revokeObjectURL(a.href), 4000);
       return true;
     },
     stats() {
@@ -58,4 +58,4 @@ export function mount(el: HTMLElement, opts: { font?: string; onFocus?: (title: 
   };
 }
 
-(globalThis as unknown as { GalaxyDemo: unknown }).GalaxyDemo = { mount };
+(window as unknown as { GalaxyDemo: unknown }).GalaxyDemo = { mount };

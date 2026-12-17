@@ -24,6 +24,8 @@ export class GalaxyView extends ItemView {
   private card!: HTMLElement;
   private banner!: HTMLElement;
   private countEl!: HTMLElement;
+  private tourTimer = 0;
+  private closeTour: (() => void) | null = null;
   private bannerTimer = 0;
   private tlEl!: HTMLElement;
   private replayBtn!: HTMLElement;
@@ -55,13 +57,13 @@ export class GalaxyView extends ItemView {
       comets: s.comets, recentDays: s.recentDays,
     }, {
       onTimeline: (at, born, done) => this.showTimeline(at, born, done),
-      onOpen: (path, newTab) => this.openNote(path, newTab),
+      onOpen: (path, newTab) => { void this.openNote(path, newTab); },
       onFocus: (path) => this.showCard(path),
     });
     if (this.renderer.opts.reducedMotion) this.renderer.setOptions({ rotate: false, twinkle: false });
     this.app.workspace.onLayoutReady(() => {
       this.rebuild({ intro: true });
-      if (!this.plugin.settings.seenTour) window.setTimeout(() => this.tour(), 1600);
+      if (!this.plugin.settings.seenTour) this.tourTimer = window.setTimeout(() => this.tour(), 1600);
     });
     this.registerEvent(this.app.workspace.on("active-leaf-change", () => {
       if (this.mode !== "local") return;
@@ -74,6 +76,9 @@ export class GalaxyView extends ItemView {
   }
 
   async onClose() {
+    window.clearTimeout(this.tourTimer);
+    this.closeTour?.();
+    this.closeTour = null;
     this.renderer?.destroy();
     this.renderer = null;
     window.clearTimeout(this.bannerTimer);
@@ -174,7 +179,9 @@ export class GalaxyView extends ItemView {
   }
 
   tour() {
-    showTour(this.contentEl, GALAXY_TOUR, () => {
+    if (this.closeTour || !this.renderer) return;
+    this.closeTour = showTour(this.contentEl, GALAXY_TOUR, () => {
+      this.closeTour = null;
       this.plugin.settings.seenTour = true;
       void this.plugin.saveData(this.plugin.settings);
     });
@@ -207,6 +214,7 @@ export class GalaxyView extends ItemView {
       row.createSpan({ cls: "gg-dot" });
       row.createSpan({ cls: "gg-legend-name", text: gal.name });
       row.createSpan({ cls: "gg-legend-n", text: String(gal.nodes.length) });
+      row.setAttr("aria-label", `${gal.name}：${gal.nodes.length} 顆星球`);
       row.onclick = () => this.renderer?.flyToGalaxy(i);
     });
     if (g.galaxies.length > list.length) this.legendEl.createDiv({ cls: "gg-legend-more", text: `還有 ${g.galaxies.length - list.length} 個星系` });
