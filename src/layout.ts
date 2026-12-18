@@ -83,10 +83,13 @@ export function galaxyHue(i: number, name: string): number {
   return (i * 137.508 + (hashString(name) % 23)) % 360;
 }
 
+/** 星系之間至少留這麼寬，名字和「幾顆星球」才不會壓到隔壁星系 */
+export const GALAXY_GAP = 72;
+
 /** 把星系擺在宇宙中：大的放中間，其他沿黃金角螺旋向外，不互相重疊 */
 export function placeGalaxies(radii: number[], seed = 1): { x: number; y: number }[] {
   const out: { x: number; y: number }[] = [];
-  const gap = 26;
+  const gap = GALAXY_GAP;
   radii.forEach((R, i) => {
     if (i === 0) { out.push({ x: 0, y: 0 }); return; }
     let k = 1;
@@ -95,7 +98,7 @@ export function placeGalaxies(radii: number[], seed = 1): { x: number; y: number
     for (;;) {
       const dist = Math.sqrt(k) * (radii[0] * 0.5 + R * 0.85) + radii[0] * 0.5;
       const a = turn + k * GOLDEN;
-      const x = Math.cos(a) * dist, y = Math.sin(a) * dist * 0.82;
+      const x = Math.cos(a) * dist, y = Math.sin(a) * dist * 0.9;
       const ok = out.every((p, j) => Math.hypot(p.x - x, p.y - y) >= radii[j] + R + gap);
       if (ok) { out.push({ x, y }); return; }
       k++;

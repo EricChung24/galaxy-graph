@@ -45,6 +45,8 @@ export default class GalaxyGraphPlugin extends Plugin {
   async open(local = false) {
     let leaf = this.app.workspace.getLeavesOfType(VIEW_TYPE)[0];
     if (!leaf) {
+      // Obsidian 剛啟動、版面還沒排好時沒有分頁群組可以開新分頁，先等它排好
+      if (!this.app.workspace.layoutReady) await new Promise<void>((r) => this.app.workspace.onLayoutReady(r));
       leaf = this.app.workspace.getLeaf("tab");
       await leaf.setViewState({ type: VIEW_TYPE, active: true });
     }
@@ -82,7 +84,7 @@ class GalaxySettingTab extends PluginSettingTab {
           { name: "預設星系樣式", desc: "混合星系會讓每個星系各有一種樣子。", control: { type: "dropdown", key: "style", options: styles } },
           { name: "顯示沒有連結的筆記", desc: "關掉後，孤零零的星球會被藏起來。", control: { type: "toggle", key: "includeOrphans" } },
           { name: "最多幾個星系", desc: "超過的小星系會併進「邊境星團」。", control: { type: "slider", key: "maxGalaxies", min: 5, max: 80, step: 1 } },
-          { name: "排除資料夾", desc: "一行一個，這些資料夾的筆記不會出現在星圖裡。", control: { type: "textarea", key: "excludeFolders", rows: 4 } },
+          { name: "排除資料夾", desc: "一行一個，這些資料夾的筆記不會出現在星圖裡。預設排除收件匣羅盤的紀錄資料夾 _compass。", control: { type: "textarea", key: "excludeFolders", rows: 4 } },
         ],
       },
       {
@@ -153,7 +155,7 @@ class GalaxySettingTab extends PluginSettingTab {
     new Setting(containerEl).setName("最多幾個星系").setDesc("超過的小星系會併進「邊境星團」。")
       .addSlider((sl) => sl.setLimits(5, 80, 1).setValue(s.maxGalaxies).then(showValue)
         .onChange((v) => { s.maxGalaxies = v; save(); }));
-    new Setting(containerEl).setName("排除資料夾").setDesc("一行一個，這些資料夾的筆記不會出現在星圖裡。")
+    new Setting(containerEl).setName("排除資料夾").setDesc("一行一個，這些資料夾的筆記不會出現在星圖裡。預設排除收件匣羅盤的紀錄資料夾 _compass。")
       .addTextArea((t) => t.setValue(s.excludeFolders.join("\n"))
         .onChange((v) => { s.excludeFolders = v.split("\n").map((x) => x.trim()).filter(Boolean); save(); }));
 

@@ -34,7 +34,8 @@ export const DEFAULT_SETTINGS: GalaxySettings = {
   labels: true,
   openInNewTab: true,
   localDepth: 2,
-  excludeFolders: [],
+  // 收件匣羅盤的紀錄和週回顧放在這裡，預設不畫進星空
+  excludeFolders: ["_compass"],
   handwriting: true,
   seenTour: false,
   comets: true,

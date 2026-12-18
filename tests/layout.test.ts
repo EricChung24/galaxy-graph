@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildGraph, neighborhood, subgraph } from "../src/graph.ts";
-import { computeLayout, computeLocalLayout, placeGalaxies, positionsAt, STYLES, styleFor } from "../src/layout.ts";
+import { computeLayout, computeLocalLayout, GALAXY_GAP, placeGalaxies, positionsAt, STYLES, styleFor } from "../src/layout.ts";
 
 function synthetic(n: number, folders: number, seed = 1) {
   let s = seed;
@@ -58,7 +58,7 @@ test("星系彼此不重疊", () => {
   const pos = placeGalaxies(radii, 7);
   for (let i = 0; i < radii.length; i++)
     for (let j = i + 1; j < radii.length; j++)
-      assert.ok(Math.hypot(pos[i].x - pos[j].x, pos[i].y - pos[j].y) >= radii[i] + radii[j], `${i}-${j}`);
+      assert.ok(Math.hypot(pos[i].x - pos[j].x, pos[i].y - pos[j].y) >= radii[i] + radii[j] + GALAXY_GAP - 0.01, `${i}-${j}`);
 });
 
 test("混合模式：同名星系永遠拿到同一種樣式", () => {

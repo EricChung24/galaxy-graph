@@ -57,6 +57,7 @@ export class GalaxyView extends ItemView {
       comets: s.comets, recentDays: s.recentDays,
     }, {
       onTimeline: (at, born, done) => this.showTimeline(at, born, done),
+      onMeasure: () => this.measureInsets(),
       onOpen: (path, newTab) => { void this.openNote(path, newTab); },
       onFocus: (path) => this.showCard(path),
     });
@@ -117,7 +118,8 @@ export class GalaxyView extends ItemView {
       spin.toggleClass("is-active", on);
     };
 
-    const search = bar.createEl("input", { cls: "gg-search", attr: { type: "search", placeholder: "找星球…", "aria-label": "找星球" } });
+    const find = bar.createDiv({ cls: "gg-find" });
+    const search = find.createEl("input", { cls: "gg-search", attr: { type: "search", placeholder: "找星球…", "aria-label": "找星球" } });
     search.oninput = () => {
       const n = this.renderer?.setSearch(search.value) ?? 0;
       this.countEl.setText(search.value.trim() ? `${n} 顆` : "");
@@ -126,18 +128,20 @@ export class GalaxyView extends ItemView {
       if (e.key === "Enter") { const i = this.renderer?.firstMatch() ?? -1; if (i >= 0) this.renderer?.focusNode(i); }
       if (e.key === "Escape") { search.value = ""; search.oninput?.(new Event("input")); }
     };
-    this.countEl = bar.createSpan({ cls: "gg-count" });
+    this.countEl = find.createSpan({ cls: "gg-count" });
 
-    this.replayBtn = this.iconButton(bar, "history", "時間回放：看星系怎麼長出來");
+    // 小圖示按鈕收在同一組，靠右；窄窗格時整組換到下一行，不會散開
+    const tools = bar.createDiv({ cls: "gg-tools" });
+    this.replayBtn = this.iconButton(tools, "history", "時間回放：看星系怎麼長出來");
     this.replayBtn.onclick = () => this.replay();
-    const shot = this.iconButton(bar, "camera", "存成圖片");
+    const shot = this.iconButton(tools, "camera", "存成圖片");
     shot.onclick = () => void this.snapshot();
 
-    const fit = this.iconButton(bar, "maximize", "看全部");
+    const fit = this.iconButton(tools, "maximize", "看全部");
     fit.onclick = () => this.renderer?.fit();
-    const refresh = this.iconButton(bar, "refresh-cw", "重新整理");
+    const refresh = this.iconButton(tools, "refresh-cw", "重新整理");
     refresh.onclick = () => this.rebuild({ intro: true });
-    const help = this.iconButton(bar, "help-circle", "怎麼使用");
+    const help = this.iconButton(tools, "help-circle", "怎麼使用");
     help.onclick = () => this.tour();
   }
 
@@ -200,6 +204,24 @@ export class GalaxyView extends ItemView {
     this.banner.addClass("is-on");
     window.clearTimeout(this.bannerTimer);
     this.bannerTimer = window.setTimeout(() => this.banner.removeClass("is-on"), 1600);
+  }
+
+  /** 量工具列和圖例蓋住多少，鏡頭對準時避開它們（圖例擺左邊或下面，挑浪費比較少的那一邊） */
+  private measureInsets() {
+    const r = this.renderer;
+    const root = this.contentEl;
+    if (!r || !this.legendEl) return;
+    const box = root.getBoundingClientRect();
+    if (box.width < 40 || box.height < 40) return;
+    const bar = root.querySelector<HTMLElement>(".gg-toolbar")?.getBoundingClientRect();
+    const t = bar ? Math.max(0, bar.bottom - box.top + 6) : 0;
+    const lg = this.legendEl.getBoundingClientRect();
+    let l = 0, b = 0;
+    if (lg.width > 0 && lg.height > 0) {
+      const side = lg.right - box.left + 8, under = box.bottom - lg.top + 8;
+      if (side * box.height < under * box.width) l = side; else b = under;
+    }
+    r.insets = { t, r: 0, b, l };
   }
 
   private renderLegend() {
@@ -265,8 +287,9 @@ export class GalaxyView extends ItemView {
     if (this.mode === "local") { this.showLocal(!!how.intro); return; }
     this.shown = this.full;
     this.layout = computeLayout(this.full, this.style);
-    this.renderer.setData(this.full, this.layout, { intro: !!how.intro, keepCamera: !how.intro });
     this.renderLegend();
+    this.measureInsets();
+    this.renderer.setData(this.full, this.layout, { intro: !!how.intro, keepCamera: !how.intro });
     if (how.intro) this.flash(`${this.full.galaxies.length} 個星系・${this.full.nodes.length} 顆星球`);
   }
 
@@ -283,8 +306,9 @@ export class GalaxyView extends ItemView {
     ids.forEach((id, i) => localDist.set(i, dist.get(id)!));
     this.shown = graph;
     this.layout = computeLocalLayout(graph, 0, localDist);
-    this.renderer.setData(graph, this.layout, { intro });
     this.renderLegend();
+    this.measureInsets();
+    this.renderer.setData(graph, this.layout, { intro });
     this.flash(`以「${c.title}」為太陽`);
   }
 
@@ -292,8 +316,9 @@ export class GalaxyView extends ItemView {
     this.style = style;
     if (this.mode !== "global" || !this.full || !this.renderer) return;
     this.layout = computeLayout(this.full, style);
-    this.renderer.setLayout(this.layout);
     this.renderLegend();
+    this.measureInsets();
+    this.renderer.setLayout(this.layout);
     this.flash(STYLE_LABELS[style]);
   }
 

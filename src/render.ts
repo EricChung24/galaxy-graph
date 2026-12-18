@@ -24,6 +24,8 @@ export interface RenderOptions {
 export interface RenderCallbacks {
   onOpen?: (path: string, newTab: boolean) => void;
   onFocus?: (path: string | null) => void;
+  /** 對準全部星系前呼叫，讓外面更新 insets（工具列換行、圖例大小會變） */
+  onMeasure?: () => void;
   /** 時間回放進行中：目前回放到的時間、已誕生幾顆、是否結束 */
   onTimeline?: (at: number, born: number, done: boolean) => void;
 }
@@ -81,6 +83,8 @@ export class GalaxyRenderer {
   private pinch: { d: number; k: number } | null = null;
   private ro: ResizeObserver | null = null;
   private font = "system-ui, sans-serif";
+  /** 被工具列、圖例蓋住的邊（像素）；「看全部」時把星系擺在剩下的空間正中央 */
+  insets = { t: 0, r: 0, b: 0, l: 0 };
   private destroyed = false;
   private cost = 0;          // 最近每格的繪圖時間（毫秒），太慢時自動降低細節
   opts: RenderOptions;
@@ -139,7 +143,7 @@ export class GalaxyRenderer {
     this.draw.set(this.pos);
     this.dpos = new Float32Array(2 * layout.dust.length);
     if (!how.keepCamera) {
-      this.cam = this.w >= 40 && this.h >= 40 ? fitBounds(layout.bounds, this.w, this.h) : fitBounds(layout.bounds, 800, 600);
+      this.cam = this.w >= 40 && this.h >= 40 ? this.fitAll(this.w, this.h) : fitBounds(layout.bounds, 800, 600);
       this.camAnim = null;
     }
     this.intro = intro && !this.opts.reducedMotion ? { start: now(), dur: 1500 } : null;
@@ -160,7 +164,7 @@ export class GalaxyRenderer {
     positionsAt(layout.orbits, this.orbitT, this.pos);
     this.trans = this.opts.reducedMotion ? null : { from, start: now(), dur: 1200 };
     if (!this.trans) this.draw.set(this.pos);
-    if (this.focus < 0) this.flyTo(fitBounds(layout.bounds, this.w, this.h));
+    if (this.focus < 0) this.flyTo(this.fitAll(this.w, this.h));
     this.kick();
   }
 
@@ -241,7 +245,18 @@ export class GalaxyRenderer {
 
   fit(): void {
     this.setFocus(-1);
-    if (this.layout) this.flyTo(fitBounds(this.layout.bounds, this.w, this.h));
+    if (this.layout) this.flyTo(this.fitAll(this.w, this.h));
+  }
+
+  /** 對準全部星系，避開工具列和圖例；底下多留一點給星系名字 */
+  private fitAll(w: number, h: number): Cam {
+    this.cb.onMeasure?.();
+    const b = this.layout!.bounds;
+    const { t, r, l } = this.insets;
+    const bot = this.insets.b + 34;
+    const fw = Math.max(80, w - l - r), fh = Math.max(80, h - t - bot);
+    const c = fitBounds(b, fw, fh);
+    return { k: c.k, x: c.x - (l - r) / 2 / c.k, y: c.y - (t - bot) / 2 / c.k };
   }
 
   flyToGalaxy(i: number): void {
@@ -289,7 +304,7 @@ export class GalaxyRenderer {
     this.canvas.style.height = h + "px";
     this.makeStars();
     this.bg = null;
-    if (first && w >= 40 && h >= 40 && this.layout && this.focus < 0) { this.cam = fitBounds(this.layout.bounds, w, h); this.camAnim = null; }
+    if (first && w >= 40 && h >= 40 && this.layout && this.focus < 0) { this.cam = this.fitAll(w, h); this.camAnim = null; }
     this.kick();
   }
 
@@ -723,37 +738,69 @@ export class GalaxyRenderer {
     const k = this.cam.k;
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
-    // 星系名
+    // 已經畫上去的文字範圍，後面的文字碰到就讓開，名字才不會疊成一團
+    const boxes: number[] = [];
+    const hits = (x0: number, y0: number, x1: number, y1: number) => {
+      for (let j = 0; j < boxes.length; j += 4)
+        if (x0 < boxes[j + 2] && x1 > boxes[j] && y0 < boxes[j + 3] && y1 > boxes[j + 1]) return true;
+      return false;
+    };
+    const shadowText = (text: string, x: number, y: number, fill: string) => {
+      ctx.fillStyle = "rgba(4,6,20,0.75)";
+      ctx.fillText(text, x + 1, y + 1);
+      ctx.fillStyle = fill;
+      ctx.fillText(text, x, y);
+    };
+    // 星系名：比星球名優先
     L.galaxies.forEach((gal, gi) => {
       const sr = gal.R * k;
-      if (sr < 30 || sr > Math.max(w, h) * 1.4) return;
+      if (sr < 16 || sr > Math.max(w, h) * 1.4) return;
       const [sx, sy] = worldToScreen(this.cam, w, h, gal.x, gal.y);
-      const a = clamp01((sr - 30) / 60) * (1 - this.hl * 0.6) * (this.intro ? 0 : 1);
+      const fade = sr < 24 ? (sr - 16) / 8 : 0.62 + 0.38 * clamp01((sr - 24) / 50);
+      const a = fade * (1 - this.hl * 0.6) * (this.intro ? 0 : 1);
       if (a < 0.02) return;
+      const size = Math.round(Math.min(22, 12 + sr / 40));
+      const name = g.galaxies[gi].name;
+      const sub = `${g.galaxies[gi].nodes.length} 顆星球`;
+      ctx.font = `600 ${size}px ${this.font}`;
+      const tw = Math.max(ctx.measureText(name).width, 60);
+      let y = sy + sr * 0.98 + 6;
+      // 碰到別的名字就往下挪一點，最多挪三次
+      for (let t = 0; t < 3 && hits(sx - tw / 2, y, sx + tw / 2, y + size + 16); t++) y += size + 8;
+      if (y < -40 || y > h + 10 || sx < -tw || sx > w + tw) return;
+      boxes.push(sx - tw / 2 - 4, y - 2, sx + tw / 2 + 4, y + size + 17);
       ctx.globalAlpha = a;
-      ctx.font = `600 ${Math.round(Math.min(22, 11 + sr / 40))}px ${this.font}`;
-      ctx.fillStyle = `hsl(${gal.hue},85%,82%)`;
-      const label = g.galaxies[gi].name;
-      ctx.fillText(label, sx, sy + sr * 0.98 + 6);
+      shadowText(name, sx, y, `hsl(${gal.hue},90%,84%)`);
       ctx.font = `400 11px ${this.font}`;
-      ctx.fillStyle = "rgba(220,226,255,0.6)";
-      ctx.fillText(`${g.galaxies[gi].nodes.length} 顆星球`, sx, sy + sr * 0.98 + 6 + Math.min(22, 11 + sr / 40) + 3);
+      ctx.globalAlpha = a * 0.85;
+      shadowText(sub, sx, y + size + 3, "rgba(220,226,255,0.78)");
     });
-    // 星球名：放大到夠大、或被高亮時才出現
+    // 星球名：放大到夠大、或被高亮時才出現；重要的（被選、被搜到）先畫
     ctx.font = `500 12px ${this.font}`;
-    let drawn = 0;
-    for (let i = 0; i < g.nodes.length && drawn < 160; i++) {
+    const order: number[] = [];
+    if (this.focus >= 0) order.push(this.focus);
+    this.matches.forEach((i) => { if (i !== this.focus) order.push(i); });
+    const rest: number[] = [];
+    for (let i = 0; i < g.nodes.length; i++) {
+      if (i === this.focus || this.matches.has(i)) continue;
       const r = this.srad[i];
-      const show = r > 7 || (hot && hot.has(i) && this.hl > 0.3) || this.matches.has(i) || i === this.focus;
-      if (!show || i === this.hover) continue;
+      if (r > 7 || (hot && hot.has(i) && this.hl > 0.3)) rest.push(i);
+    }
+    rest.sort((a, b) => this.srad[b] - this.srad[a]);
+    let drawn = 0;
+    for (const i of order.concat(rest)) {
+      if (drawn >= 160) break;
+      if (i === this.hover) continue;
+      const r = this.srad[i];
       const sx = this.spos[2 * i], sy = this.spos[2 * i + 1];
       if (sx < -50 || sx > w + 50 || sy < -20 || sy > h + 20 || Number.isNaN(sx)) continue;
-      ctx.globalAlpha = this.alpha[i] * (hot && !hot.has(i) ? 0.3 : clamp01((r - 5) / 6) * 0.5 + 0.5);
-      ctx.fillStyle = "rgba(0,0,0,0.55)";
       const text = g.nodes[i].title;
-      ctx.fillText(text, sx + 1, sy + r + 5);
-      ctx.fillStyle = "#eef1ff";
-      ctx.fillText(text, sx, sy + r + 4);
+      const tw = ctx.measureText(text).width;
+      const y = sy + r + (i === this.focus ? 14 : 4); // 被選的星球外面有一圈光環，名字放低一點
+      if (hits(sx - tw / 2, y, sx + tw / 2, y + 14)) continue;
+      boxes.push(sx - tw / 2 - 3, y - 1, sx + tw / 2 + 3, y + 15);
+      ctx.globalAlpha = this.alpha[i] * (hot && !hot.has(i) ? 0.3 : clamp01((r - 5) / 6) * 0.5 + 0.5);
+      shadowText(text, sx, y, "#eef1ff");
       drawn++;
     }
     ctx.globalAlpha = 1;
