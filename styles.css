@@ -287,3 +287,83 @@ body.is-mobile .prompt.gg-wander.gg-wander { width: calc(100vw - 24px); border-r
 @media (prefers-reduced-motion: reduce) { .gg-wander, .gg-wander .gg-w-row, .gg-wander .gg-w-go { animation: none !important; transition: none !important; } }
 body.is-mobile .prompt.gg-wander .prompt-input-container { box-sizing: border-box; width: auto; margin: 8px 0 0; padding: 10px 16px 14px; background: var(--gg-pp); box-shadow: none; border-top: 1px solid var(--gg-pp-line); }
 body .prompt.gg-wander .prompt-input { background: #FFFFFF; color: var(--gg-pp-ink); border: 1px solid var(--gg-pp-line); }
+
+/* ══════ 檢視切換和三種圖表 ══════
+   顏色只給最大的三個星系（藍、橘、青），其他是灰色；三種圖都用同一套，點的顏色跟著星系走。 */
+.gg-views { order: 9; flex: 1 1 100%; display: flex; gap: 2px; padding: 2px; border-radius: 999px; background: rgba(255, 255, 255, 0.05); }
+.gg-toolbar .gg-views button { flex: 1 1 0; min-width: 0; border: none; background: none; padding: 0 6px; height: 30px; font-size: 13px; color: var(--gg-mute); white-space: nowrap; }
+.gg-toolbar .gg-views button.is-active { background: rgba(255, 255, 255, 0.92); color: #0A1430; font-weight: 600; box-shadow: 0 4px 14px -6px rgba(0, 0, 0, 0.6); }
+@media (hover: hover) { .gg-toolbar .gg-views button:not(.is-active):hover { color: #fff; transform: none; } }
+@container gg (min-width: 561px) { .gg-views { flex: 0 1 auto; margin-left: 0; } .gg-toolbar .gg-views button { flex: 0 0 auto; padding: 0 14px; } }
+.gg-mode-chart .gg-galaxy-only, .gg-mode-chart .gg-legend, .gg-mode-chart .gg-timeline { display: none !important; }
+.gg-mode-chart .gg-stage { visibility: hidden; }
+
+.gg-chart {
+  --gg-c0: #338ced; --gg-c1: #e76624; --gg-c2: #00a888; --gg-c3: #8A93AE; --gg-surf: #0B1533;
+  position: absolute; z-index: 1; left: 10px; right: 10px; bottom: 10px; top: calc(var(--gg-top, 96px) + 2px);
+  display: none; flex-direction: column; gap: 10px; padding: 16px 16px 12px;
+  border-radius: 20px; background: rgba(11, 21, 51, 0.92);
+  border: 1px solid rgba(227, 234, 251, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 30px 60px -30px rgba(0, 0, 0, 0.8);
+}
+.gg-chart.is-on { display: flex; animation: gg-pop 0.35s cubic-bezier(.22,1,.36,1) both; }
+body:not(.is-mobile) .gg-chart { bottom: 30px; }
+.gg-ch-head { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-end; justify-content: space-between; }
+.gg-ch-title { min-width: 0; flex: 1 1 16em; }
+.gg-ch-kicker { font-size: 11px; letter-spacing: 0.18em; color: var(--gg-mute); }
+.gg-ch-sub { font-size: 13px; color: var(--gg-mute); margin-top: 4px; line-height: 1.5; }
+.gg-ch-ctl { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.gg-root .gg-ch-btn { height: 30px; min-width: 34px; padding: 0 12px; border-radius: 999px; font-family: var(--gg-body); font-size: 14px; color: #eef1ff; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.16); box-shadow: none; }
+.gg-root .gg-ch-btn:active { transform: scale(0.94); }
+.gg-ch-pick { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; color: var(--gg-mute); }
+.gg-root .gg-ch-pick select { height: 30px; font-size: 13px; color: #eef1ff; background-color: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 999px; padding: 0 28px 0 10px; box-shadow: none; }
+.gg-ch-pick select option { color: var(--text-normal); background: var(--background-primary); }
+.gg-ch-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; }
+.gg-ch-key { display: inline-flex; align-items: center; gap: 6px; color: #E3EAFB; min-width: 0; }
+.gg-ch-swatch { width: 9px; height: 9px; border-radius: 50%; background: var(--gg-cc); flex: none; }
+.gg-ch-key-name { max-width: 12em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gg-ch-key-n { color: var(--gg-mute); font-variant-numeric: tabular-nums; }
+.gg-s0 { --gg-cc: var(--gg-c0); } .gg-s1 { --gg-cc: var(--gg-c1); } .gg-s2 { --gg-cc: var(--gg-c2); } .gg-s3 { --gg-cc: var(--gg-c3); }
+.gg-ch-plot { position: relative; flex: 1 1 auto; min-height: 0; border-top: 1px solid rgba(227, 234, 251, 0.08); }
+.gg-ch-svg { display: block; overflow: visible; font-family: var(--gg-body); }
+.gg-ch-svg.is-pan { touch-action: none; cursor: grab; }
+.gg-ch-scroll { position: absolute; top: 0; right: 0; bottom: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.gg-ch-lanes { position: absolute; left: 0; top: 0; width: 92px; }
+.gg-ch-lane-name { display: flex; align-items: center; padding-right: 10px; font-size: 12px; color: #E3EAFB; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-left: 3px solid var(--gg-cc); padding-left: 8px; box-sizing: border-box; }
+.gg-ch-lane { stroke: rgba(227, 234, 251, 0.07); stroke-width: 1; }
+.gg-ch-lane-tag { font-size: 11px; fill: #E3EAFB; opacity: 0.8; }
+.gg-ch-grid { stroke: rgba(227, 234, 251, 0.07); stroke-width: 1; }
+.gg-ch-grid.is-major { stroke: rgba(227, 234, 251, 0.18); }
+.gg-ch-axis { stroke: rgba(227, 234, 251, 0.28); stroke-width: 1; }
+.gg-ch-tick { font-size: 11px; fill: var(--gg-mute); font-variant-numeric: tabular-nums; }
+.gg-ch-tick.is-major { fill: #E3EAFB; font-weight: 600; }
+.gg-ch-axis-t { font-size: 11px; fill: var(--gg-mute); }
+.gg-ch-today { stroke: var(--gg-brass); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0.8; }
+.gg-ch-today-t { font-size: 11px; fill: var(--gg-brass); }
+.gg-ch-dot { fill: var(--gg-cc); stroke: var(--gg-surf); stroke-width: 1.5; transition: opacity 0.25s, r 0.2s; }
+.gg-ch-dot.is-dim { opacity: 0.12; }
+.gg-ch-dot.is-sel { stroke: #fff; stroke-width: 2.5; }
+.gg-ch-link { stroke: rgba(227, 234, 251, 0.16); stroke-width: 1; vector-effect: non-scaling-stroke; transition: opacity 0.25s, stroke 0.25s; }
+.gg-ch-link.is-dim { opacity: 0.25; }
+.gg-ch-link.is-hot { stroke: rgba(255, 255, 255, 0.75); }
+.gg-ch-label { font-size: 12px; fill: #E3EAFB; paint-order: stroke; stroke: var(--gg-surf); stroke-width: 3px; stroke-linejoin: round; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+.gg-ch-label.is-on { opacity: 1; }
+.gg-ch-note { font-size: 12px; color: var(--gg-mute); min-height: 0; }
+.gg-ch-note:empty { display: none; }
+.gg-ch-tip {
+  position: absolute; left: 0; top: 0; z-index: 3; max-width: min(280px, calc(100% - 16px));
+  padding: 8px 12px; border-radius: 12px; pointer-events: none;
+  background: rgba(245, 245, 247, 0.97); color: #1D1D1F;
+  box-shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.7);
+  opacity: 0; transition: opacity 0.15s;
+}
+.gg-ch-tip.is-on { opacity: 1; }
+.gg-ch-tip-v { font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gg-ch-tip-k { display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 12px; color: #6E6E73; }
+.gg-ch-tip-line { width: 12px; height: 3px; border-radius: 2px; background: var(--gg-cc); flex: none; }
+@container gg (max-width: 560px) {
+  .gg-chart { left: 6px; right: 6px; bottom: 6px; padding: 14px 12px 10px; border-radius: 18px; }
+  .gg-ch-sub { font-size: 12.5px; }
+}
+.gg-reduced .gg-chart.is-on, .gg-reduced .gg-ch-dot, .gg-reduced .gg-ch-link { animation: none; transition: none; }
+.is-mobile .gg-chart { bottom: calc(8px + var(--navbar-height, 0px) + var(--navbar-bottom-offset, 0px)); }

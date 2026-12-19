@@ -359,10 +359,17 @@ export class GalaxyRenderer {
     this.canvas.remove();
   }
 
+  private paused = false;
+  /** 換成圖表檢視時暫停星空，不在背後白白耗電 */
+  setPaused(on: boolean): void {
+    this.paused = on;
+    if (on) { this.win.cancelAnimationFrame(this.raf); this.raf = 0; } else this.kick();
+  }
+
   /** 要求下一格畫面；沒有東西在動時會自己停下來省電 */
   kick(): void {
     this.dirty = true;
-    if (this.raf || this.destroyed) return;
+    if (this.raf || this.destroyed || this.paused) return;
     this.last = now();
     this.raf = this.win.requestAnimationFrame(this.frame);
   }
@@ -379,7 +386,7 @@ export class GalaxyRenderer {
 
   private frame = (): void => {
     this.raf = 0;
-    if (this.destroyed) return;
+    if (this.destroyed || this.paused) return;
     const t = now();
     const dt = Math.min(0.1, (t - this.last) / 1000);
     this.last = t;

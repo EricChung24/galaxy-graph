@@ -3,6 +3,7 @@ import { buildGraph, neighborhood, orphanNotes, subgraph, topTags, type FileInfo
 import { ago, monthLabel } from "./time.ts";
 import { computeLayout, computeLocalLayout, STYLE_LABELS, STYLES, type Layout, type StyleChoice } from "./layout.ts";
 import { GalaxyRenderer, prefersReducedMotion, type LinkMode } from "./render.ts";
+import { CHART_LABELS, ChartPanel, type ChartKind } from "./charts.ts";
 import { isExcluded } from "./settings.ts";
 import { GALAXY_TOUR, showTour } from "./tour.ts";
 import type GalaxyGraphPlugin from "./main.ts";
@@ -10,6 +11,7 @@ import type GalaxyGraphPlugin from "./main.ts";
 export const VIEW_TYPE = "galaxy-graph-view";
 
 type Mode = "global" | "local";
+export type ViewKind = "galaxy" | ChartKind;
 
 export class GalaxyView extends ItemView {
   private renderer: GalaxyRenderer | null = null;
@@ -31,6 +33,10 @@ export class GalaxyView extends ItemView {
   private bannerTimer = 0;
   private tlEl!: HTMLElement;
   private replayBtn!: HTMLElement;
+  private chart: ChartPanel | null = null;
+  private viewKind: ViewKind = "galaxy";
+  private viewBtns: Partial<Record<ViewKind, HTMLElement>> = {};
+  private searchEl: HTMLInputElement | null = null;
 
   constructor(leaf: WorkspaceLeaf, private plugin: GalaxyGraphPlugin) {
     super(leaf);
@@ -55,6 +61,10 @@ export class GalaxyView extends ItemView {
     this.card = root.createDiv({ cls: "gg-card" });
     this.banner = root.createDiv({ cls: "gg-banner" });
     this.tlEl = root.createDiv({ cls: "gg-timeline" });
+    this.chart = new ChartPanel(root, {
+      onPick: (path) => this.showCard(path),
+      onOpen: (path) => { void this.openNote(path, false); },
+    });
     const s = this.plugin.settings;
     this.renderer = new GalaxyRenderer(this.stage, {
       rotate: s.rotate, twinkle: s.twinkle, linkMode: s.linkMode, labels: s.labels, speed: s.speed,
@@ -86,6 +96,8 @@ export class GalaxyView extends ItemView {
     this.closeTour = null;
     this.renderer?.destroy();
     this.renderer = null;
+    this.chart?.destroy();
+    this.chart = null;
     window.clearTimeout(this.bannerTimer);
   }
 
@@ -105,11 +117,18 @@ export class GalaxyView extends ItemView {
 
     const find = bar.createDiv({ cls: "gg-find" });
     const search = find.createEl("input", { cls: "gg-search", attr: { type: "search", placeholder: "找星球…", "aria-label": "找星球" } });
+    this.searchEl = search;
     search.oninput = () => {
       const n = this.renderer?.setSearch(search.value) ?? 0;
-      this.countEl.setText(search.value.trim() ? `${n} 顆` : "");
+      const m = this.chart?.setSearch(search.value) ?? 0;
+      this.countEl.setText(search.value.trim() ? `${this.viewKind === "galaxy" ? n : m} 則` : "");
     };
     search.onkeydown = (e) => {
+      if (e.key === "Enter" && this.viewKind !== "galaxy") {
+        const p = this.chart?.firstMatch() ?? null;
+        if (p) { this.chart?.select(p); this.showCard(p); }
+        return;
+      }
       if (e.key === "Enter") { const i = this.renderer?.firstMatch() ?? -1; if (i >= 0) this.renderer?.focusNode(i); }
       if (e.key === "Escape") { search.value = ""; search.oninput?.(new Event("input")); }
     };
@@ -128,12 +147,12 @@ export class GalaxyView extends ItemView {
     this.closeMore = () => { bar.removeClass("is-open"); more.removeClass("is-active"); more.setAttr("aria-expanded", "false"); };
 
     const opts = bar.createDiv({ cls: "gg-opts" });
-    const style = opts.createEl("select", { cls: "dropdown gg-select", attr: { "aria-label": "星系樣式" } });
+    const style = opts.createEl("select", { cls: "dropdown gg-select gg-galaxy-only", attr: { "aria-label": "星系樣式" } });
     (["mixed", ...STYLES] as StyleChoice[]).forEach((k) => style.createEl("option", { text: STYLE_LABELS[k], value: k }));
     style.value = this.style;
     style.onchange = () => this.setStyle(style.value as StyleChoice);
 
-    const links = opts.createEl("select", { cls: "dropdown gg-select", attr: { "aria-label": "星軌" } });
+    const links = opts.createEl("select", { cls: "dropdown gg-select gg-galaxy-only", attr: { "aria-label": "星軌" } });
     ([["all", "全部星軌"], ["within", "只看星系內"], ["none", "隱藏星軌"]] as [LinkMode, string][])
       .forEach(([v, t]) => links.createEl("option", { text: t, value: v }));
     links.value = this.plugin.settings.linkMode;
@@ -145,6 +164,7 @@ export class GalaxyView extends ItemView {
     this.tagSel = tagSel;
 
     const spin = this.iconButton(opts, "rotate-cw", "公轉 開／關");
+    spin.addClass("gg-galaxy-only");
     spin.toggleClass("is-active", !!this.renderer?.opts.rotate || this.plugin.settings.rotate);
     spin.onclick = () => {
       const on = !this.renderer?.opts.rotate;
@@ -156,19 +176,55 @@ export class GalaxyView extends ItemView {
     const tools = bar.createDiv({ cls: "gg-tools" });
     this.replayBtn = this.iconButton(tools, "history", "時間回放：看星系怎麼長出來");
     this.replayBtn.onclick = () => this.replay();
+    this.replayBtn.addClass("gg-galaxy-only");
     const shot = this.iconButton(tools, "camera", "存成圖片");
+    shot.addClass("gg-galaxy-only");
     shot.onclick = () => void this.snapshot();
 
     const fit = this.iconButton(tools, "maximize", "看全部");
     fit.onclick = () => this.renderer?.fit();
+    fit.addClass("gg-galaxy-only");
     const refresh = this.iconButton(tools, "refresh-cw", "重新整理");
     refresh.onclick = () => this.rebuild({ intro: true });
     const wander = this.iconButton(tools, "shuffle", "隨機漫遊：飛到一顆舊筆記");
     wander.onclick = () => this.wander();
+    wander.addClass("gg-galaxy-only");
     const comets = this.iconButton(tools, "unlink", "流浪筆記：還沒有連結的筆記");
     comets.onclick = () => this.pickComet();
     const help = this.iconButton(tools, "help-circle", "怎麼使用");
     help.onclick = () => this.tour();
+
+    // 檢視切換：星系、時間長軸、散點圖、連線結點圖
+    const views = bar.createDiv({ cls: "gg-views", attr: { role: "tablist", "aria-label": "檢視方式" } });
+    (["galaxy", "timeline", "scatter", "nodes"] as ViewKind[]).forEach((k) => {
+      const b = views.createEl("button", { text: k === "galaxy" ? "星系" : k === "nodes" ? "結點圖" : CHART_LABELS[k], attr: { role: "tab", "aria-selected": String(k === this.viewKind) } });
+      b.toggleClass("is-active", k === this.viewKind);
+      b.onclick = () => { this.setView(k); this.closeMore(); };
+      this.viewBtns[k] = b;
+    });
+  }
+
+  /** 換檢視：星系是會動的星空，其他三種是圖表 */
+  setView(kind: ViewKind) {
+    if (kind === this.viewKind && kind !== "galaxy") return;
+    this.viewKind = kind;
+    (Object.keys(this.viewBtns) as ViewKind[]).forEach((k) => {
+      this.viewBtns[k]?.toggleClass("is-active", k === kind);
+      this.viewBtns[k]?.setAttr("aria-selected", String(k === kind));
+    });
+    const chart = kind !== "galaxy";
+    this.contentEl.toggleClass("gg-mode-chart", chart);
+    this.card.removeClass("is-on");
+    this.renderer?.setPaused(chart);
+    if (chart) {
+      this.renderer?.clearFocus();
+      this.chart?.show(kind);
+    } else {
+      this.chart?.hide();
+    }
+    this.measureInsets();
+    if (this.searchEl?.value) this.searchEl.oninput?.(new Event("input"));
+    if (kind === "galaxy") this.flash("星系");
   }
 
   /** 重新整理標籤選單（換資料時呼叫）；原本選的標籤還在就保留 */
@@ -184,10 +240,13 @@ export class GalaxyView extends ItemView {
     sel.value = tags.some((t) => t.tag === keep) ? keep : "";
     sel.toggleClass("is-active", !!sel.value);
     this.renderer?.setTagFilter(sel.value || null);
+    this.chart?.setTag(sel.value || null);
   }
 
   private applyTag(tag: string | null) {
-    const n = this.renderer?.setTagFilter(tag) ?? 0;
+    let n = this.renderer?.setTagFilter(tag) ?? 0;
+    const m = this.chart?.setTag(tag) ?? 0;
+    if (this.viewKind !== "galaxy") n = m;
     this.tagSel?.toggleClass("is-active", !!tag);
     this.flash(tag ? `${tag}・${n} 顆星球` : "顯示全部星球");
   }
@@ -310,11 +369,11 @@ export class GalaxyView extends ItemView {
     this.card.style.setProperty("--gg-hue", String(this.layout?.galaxies[n.group]?.hue ?? 210));
     const close = this.iconButton(this.card, "x", "關閉");
     close.addClass("gg-card-close");
-    close.onclick = () => this.renderer?.clearFocus();
+    close.onclick = () => { this.renderer?.clearFocus(); this.chart?.select(null); this.card.removeClass("is-on"); };
     this.card.createDiv({ cls: "gg-card-galaxy", text: g.galaxies[n.group]?.name ?? "" });
     this.card.createDiv({ cls: "gg-card-title", text: n.title });
     const when = n.mtime ? `・${ago(n.mtime, Date.now())}修改` : "";
-    const kind = n.degree === 0 ? "流浪彗星（還沒有連結）" : `${n.degree} 條星軌`;
+    const kind = n.degree === 0 ? (this.viewKind === "galaxy" ? "流浪彗星（還沒有連結）" : "還沒有連結") : `${n.degree} 條${this.viewKind === "galaxy" ? "星軌" : "連結"}`;
     this.card.createDiv({ cls: "gg-card-meta", text: `${kind}${when}${n.tags.length ? "・" + n.tags.slice(0, 3).join(" ") : ""}` });
     const row = this.card.createDiv({ cls: "gg-card-actions" });
     row.createEl("button", { text: "開啟筆記", cls: "mod-cta" }).onclick = () => this.openNote(n.path, false);
@@ -351,7 +410,8 @@ export class GalaxyView extends ItemView {
     this.layout = computeLayout(this.full, this.style);
     this.renderLegend();
     this.measureInsets();
-    this.renderer.setData(this.full, this.layout, { intro: !!how.intro, keepCamera: !how.intro });
+    this.renderer.setData(this.full, this.layout, { intro: !!how.intro && this.viewKind === "galaxy", keepCamera: !how.intro });
+    this.chart?.setData(this.full);
     this.renderTags();
     if (how.intro) this.flash(`${this.full.galaxies.length} 個星系・${this.full.nodes.length} 顆星球`);
   }
@@ -371,7 +431,8 @@ export class GalaxyView extends ItemView {
     this.layout = computeLocalLayout(graph, 0, localDist);
     this.renderLegend();
     this.measureInsets();
-    this.renderer.setData(graph, this.layout, { intro });
+    this.renderer.setData(graph, this.layout, { intro: intro && this.viewKind === "galaxy" });
+    this.chart?.setData(graph);
     this.renderTags();
     this.flash(`以「${c.title}」為太陽`);
   }

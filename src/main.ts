@@ -24,6 +24,9 @@ export default class GalaxyGraphPlugin extends Plugin {
     this.addCommand({ id: "tour", name: "顯示新手導覽", callback: async () => { await this.open(); this.views()[0]?.tour(); } });
     this.addCommand({ id: "wander", name: "隨機漫遊：飛到一顆舊筆記", callback: async () => { await this.open(); window.setTimeout(() => this.views()[0]?.wander(), 400); } });
     this.addCommand({ id: "comets", name: "流浪筆記：列出還沒有連結的筆記", callback: async () => { await this.open(); this.views()[0]?.pickComet(); } });
+    ([["timeline", "時間長軸：依日期排開所有筆記"], ["scatter", "散點圖：建立時間和連結數"], ["nodes", "連線結點圖：筆記和連結"]] as const).forEach(([k, name]) => {
+      this.addCommand({ id: `view-${k}`, name, callback: async () => { await this.open(); this.views()[0]?.setView(k); } });
+    });
     this.addSettingTab(new GalaxySettingTab(this.app, this));
     const later = () => this.scheduleRefresh();
     this.app.workspace.onLayoutReady(() => {

@@ -4,7 +4,8 @@ import { computeLayout, STYLE_LABELS, STYLES, type StyleChoice } from "./layout.
 import { GalaxyRenderer, type LinkMode } from "./render.ts";
 import { sampleVault } from "./sample.ts";
 
-import { monthLabel } from "./time.ts";
+import { monthLabel, ago } from "./time.ts";
+import { ChartPanel, type ChartKind } from "./charts.ts";
 
 export function mount(el: HTMLElement, opts: { font?: string; onFocus?: (title: string | null) => void } = {}) {
   const { files, links } = sampleVault();
@@ -58,4 +59,26 @@ export function mount(el: HTMLElement, opts: { font?: string; onFocus?: (title: 
   };
 }
 
-(window as unknown as { GalaxyDemo: unknown }).GalaxyDemo = { mount };
+/** 三種圖表的網頁示範：時間長軸、散點圖、連線結點圖 */
+export function mountCharts(el: HTMLElement, opts: { onPick?: (info: { title: string; meta: string } | null) => void; onOpen?: (title: string) => void } = {}) {
+  const { files, links } = sampleVault();
+  const graph = buildGraph(files, links, { groupBy: "folder", includeOrphans: true, maxGalaxies: 40 });
+  const find = (path: string) => graph.nodes.find((d) => d.path === path);
+  const panel = new ChartPanel(el, {
+    onPick: (path) => {
+      const n = path ? find(path) : null;
+      opts.onPick?.(n ? { title: n.title, meta: `${n.folder || "根目錄"} · ${n.degree} 條連結 · ${ago(n.ctime, Date.now())}建立` } : null);
+    },
+    onOpen: (path) => opts.onOpen?.(find(path)?.title ?? ""),
+  });
+  panel.setData(graph);
+  panel.show("timeline");
+  return {
+    show(kind: ChartKind) { panel.show(kind); },
+    clear() { panel.select(null); },
+    search(q: string) { return panel.setSearch(q); },
+    destroy() { panel.destroy(); },
+  };
+}
+
+(window as unknown as { GalaxyDemo: unknown }).GalaxyDemo = { mount, mountCharts };
