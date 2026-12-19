@@ -23,7 +23,7 @@ export default class GalaxyGraphPlugin extends Plugin {
     this.addCommand({ id: "snapshot", name: "把星空存成圖片", callback: async () => { await this.open(); await this.views()[0]?.snapshot(); } });
     this.addCommand({ id: "tour", name: "顯示新手導覽", callback: async () => { await this.open(); this.views()[0]?.tour(); } });
     this.addCommand({ id: "wander", name: "隨機漫遊：飛到一顆舊筆記", callback: async () => { await this.open(); window.setTimeout(() => this.views()[0]?.wander(), 400); } });
-    this.addCommand({ id: "comets", name: "流浪彗星：列出還沒有連結的筆記", callback: async () => { await this.open(); this.views()[0]?.pickComet(); } });
+    this.addCommand({ id: "comets", name: "流浪筆記：列出還沒有連結的筆記", callback: async () => { await this.open(); this.views()[0]?.pickComet(); } });
     this.addSettingTab(new GalaxySettingTab(this.app, this));
     const later = () => this.scheduleRefresh();
     this.app.workspace.onLayoutReady(() => {

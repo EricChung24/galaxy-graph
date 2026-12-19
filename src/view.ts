@@ -1,4 +1,4 @@
-import { FuzzySuggestModal, ItemView, MarkdownView, Notice, TFile, getAllTags, setIcon, type App, type WorkspaceLeaf } from "obsidian";
+import { FuzzySuggestModal, ItemView, type FuzzyMatch, MarkdownView, Notice, TFile, getAllTags, setIcon, type App, type WorkspaceLeaf } from "obsidian";
 import { buildGraph, neighborhood, orphanNotes, subgraph, topTags, type FileInfo, type GNode, type Graph } from "./graph.ts";
 import { ago, monthLabel } from "./time.ts";
 import { computeLayout, computeLocalLayout, STYLE_LABELS, STYLES, type Layout, type StyleChoice } from "./layout.ts";
@@ -165,7 +165,7 @@ export class GalaxyView extends ItemView {
     refresh.onclick = () => this.rebuild({ intro: true });
     const wander = this.iconButton(tools, "shuffle", "隨機漫遊：飛到一顆舊筆記");
     wander.onclick = () => this.wander();
-    const comets = this.iconButton(tools, "unlink", "流浪彗星：還沒有連結的筆記");
+    const comets = this.iconButton(tools, "unlink", "流浪筆記：還沒有連結的筆記");
     comets.onclick = () => this.pickComet();
     const help = this.iconButton(tools, "help-circle", "怎麼使用");
     help.onclick = () => this.tour();
@@ -199,7 +199,7 @@ export class GalaxyView extends ItemView {
 
   pickComet() {
     const list = this.shown ? orphanNotes(this.shown) : [];
-    if (!list.length) { new Notice("沒有流浪彗星：每篇筆記都有連結了"); return; }
+    if (!list.length) { new Notice("沒有流浪筆記：每篇筆記都有連結了"); return; }
     new CometPicker(this.app, list, (n) => this.renderer?.focusPath(n.path)).open();
   }
 
@@ -406,13 +406,33 @@ export class GalaxyView extends ItemView {
   }
 }
 
-/** 流浪彗星清單：還沒有連結的筆記，選一顆就飛過去 */
+/** 流浪筆記：還沒有連結的筆記（在星空裡畫成彗星），選一則就飛過去 */
 class CometPicker extends FuzzySuggestModal<GNode> {
   constructor(app: App, private list: GNode[], private onPick: (n: GNode) => void) {
     super(app);
-    this.setPlaceholder(`選一顆流浪彗星飛過去（共 ${list.length} 顆）`);
+    this.modalEl.addClass("gg-wander");
+    const head = createDiv({ cls: "gg-w-head" });
+    head.createDiv({ cls: "gg-w-kicker", text: "WANDERING NOTES / 流浪筆記" });
+    const h = head.createDiv({ cls: "gg-w-title" });
+    h.appendText("這些筆記，");
+    h.createEl("br");
+    h.appendText("還沒有連上任何地方。");
+    head.createDiv({ cls: "gg-w-desc", text: `共 ${list.length} 則。點一則就飛過去，幫它找一個朋友。` });
+    this.modalEl.prepend(head);
+    this.setPlaceholder("打字找一則筆記");
+    this.setInstructions([{ command: "↑↓", purpose: "選擇" }, { command: "Enter", purpose: "飛過去" }, { command: "Esc", purpose: "關閉" }]);
   }
   getItems(): GNode[] { return this.list; }
   getItemText(n: GNode): string { return n.path.replace(/\.md$/i, ""); }
+  renderSuggestion(m: FuzzyMatch<GNode>, el: HTMLElement): void {
+    const n = m.item;
+    el.addClass("gg-w-row");
+    el.createDiv({ cls: "gg-w-num", text: String(this.list.indexOf(n) + 1).padStart(2, "0") });
+    const body = el.createDiv({ cls: "gg-w-body" });
+    body.createDiv({ cls: "gg-w-name", text: n.title });
+    body.createDiv({ cls: "gg-w-meta", text: `${n.folder || "根目錄"} · ${n.mtime ? ago(n.mtime, Date.now()) : "很久以前"}改過` });
+    el.createDiv({ cls: "gg-w-go", text: "飛過去" });
+  }
   onChooseItem(n: GNode): void { this.onPick(n); }
 }
+
