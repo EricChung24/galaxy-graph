@@ -1,5 +1,5 @@
 import { Plugin, PluginSettingTab, Setting, requireApiVersion, type App, type SettingDefinitionItem, type SliderComponent, type WorkspaceLeaf } from "obsidian";
-import { setHandFonts } from "./fonts.ts";
+import { setBrandFonts } from "./fonts.ts";
 import { GalaxyView, VIEW_TYPE } from "./view.ts";
 import { DEFAULT_SETTINGS, type GalaxySettings } from "./settings.ts";
 import { STYLE_LABELS, STYLES, type StyleChoice } from "./layout.ts";
@@ -13,8 +13,8 @@ export default class GalaxyGraphPlugin extends Plugin {
   async onload() {
     const saved = (await this.loadData()) as Partial<GalaxySettings> | null;
     this.settings = { ...DEFAULT_SETTINGS, ...(saved ?? {}) };
-    setHandFonts(this.settings.handwriting);
-    this.register(() => setHandFonts(false));
+    setBrandFonts(this.settings.handwriting);
+    this.register(() => setBrandFonts(false));
     this.registerView(VIEW_TYPE, (leaf: WorkspaceLeaf) => new GalaxyView(leaf, this));
     this.addRibbonIcon("orbit", "開啟星系關聯圖", () => this.open());
     this.addCommand({ id: "open", name: "開啟星系關聯圖", callback: () => this.open() });
@@ -102,7 +102,7 @@ class GalaxySettingTab extends PluginSettingTab {
         items: [
           { name: "截圖存放資料夾", desc: "工具列的相機按鈕會把星空存成 PNG 放到這裡。", control: { type: "folder", key: "snapshotFolder" } },
           { name: "星軌", control: { type: "dropdown", key: "linkMode", options: { all: "全部", within: "只看星系內", none: "隱藏" } } },
-          { name: "手寫風字體", desc: "打開時會從 Google Fonts 下載字體；載不到時會用 Obsidian 原本的字體。關掉就不會連網。", control: { type: "toggle", key: "handwriting" } },
+          { name: "蘋方字體", desc: "星空、工具列和導覽使用蘋方字體。iPhone、iPad、Mac 直接用內建的蘋方；其他裝置會從 Google Fonts 下載長得很像的思源黑體。關掉就用 Obsidian 原本的字體，也不會連網。", control: { type: "toggle", key: "handwriting" } },
           { name: "顯示名稱", control: { type: "toggle", key: "labels" } },
           { name: "在新分頁開啟筆記", control: { type: "toggle", key: "openInNewTab" } },
           { name: "目前筆記模式的範圍", desc: "1 = 只看直接連到的；2 = 再多一層。", control: { type: "slider", key: "localDepth", min: 1, max: 3, step: 1 } },
@@ -130,7 +130,7 @@ class GalaxySettingTab extends PluginSettingTab {
     else if (key === "snapshotFolder") this.plugin.settings.snapshotFolder = String(value).trim() || "星系截圖";
     else if (key in s && typeof s[key] === typeof value) s[key] = value;
     else return;
-    if (key === "handwriting") setHandFonts(this.plugin.settings.handwriting);
+    if (key === "handwriting") setBrandFonts(this.plugin.settings.handwriting);
     await this.plugin.saveSettings();
   }
 
@@ -175,8 +175,8 @@ class GalaxySettingTab extends PluginSettingTab {
     new Setting(containerEl).setName("顯示").setHeading();
     new Setting(containerEl).setName("星軌").addDropdown((d) => d.addOptions({ all: "全部", within: "只看星系內", none: "隱藏" })
       .setValue(s.linkMode).onChange((v) => { s.linkMode = v as LinkMode; save(); }));
-    new Setting(containerEl).setName("手寫風字體").setDesc("打開時會從 Google Fonts 下載字體；載不到時會用 Obsidian 原本的字體。關掉就不會連網。")
-      .addToggle((t) => t.setValue(s.handwriting).onChange((v) => { s.handwriting = v; setHandFonts(v); save(); }));
+    new Setting(containerEl).setName("蘋方字體").setDesc("星空、工具列和導覽使用蘋方字體。iPhone、iPad、Mac 直接用內建的蘋方；其他裝置會從 Google Fonts 下載長得很像的思源黑體。關掉就用 Obsidian 原本的字體，也不會連網。")
+      .addToggle((t) => t.setValue(s.handwriting).onChange((v) => { s.handwriting = v; setBrandFonts(v); save(); }));
     new Setting(containerEl).setName("顯示名稱").addToggle((t) => t.setValue(s.labels).onChange((v) => { s.labels = v; save(); }));
     new Setting(containerEl).setName("在新分頁開啟筆記").addToggle((t) => t.setValue(s.openInNewTab).onChange((v) => { s.openInNewTab = v; save(); }));
     new Setting(containerEl).setName("目前筆記模式的範圍").setDesc("1 = 只看直接連到的；2 = 再多一層。")

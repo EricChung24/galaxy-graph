@@ -65,6 +65,8 @@ export class GalaxyRenderer {
   private hover = -1;
   private focus = -1;
   private following = false;
+  private bursts: { i: number; t0: number }[] = []; // 鏡頭抵達星球時的光波
+  private hoverFx = { i: -1, t0: 0 };                // 滑到星球上時的光圈淡入
   private hl = 0;            // 高亮混合 0..1（動畫）
   private hlTarget = 0;
   private matches = new Set<number>();
@@ -106,7 +108,7 @@ export class GalaxyRenderer {
     this.ctx = this.canvas.getContext("2d")!;
     const ff = host.ownerDocument.defaultView?.getComputedStyle(host).fontFamily;
     if (ff) this.font = ff;
-    // 網路字型載好後重畫一次，名稱才會用上手寫字
+    // 網路字型載好後重畫一次，名稱才會用上介面字體
     void host.ownerDocument.fonts?.ready.then(() => this.kick());
     this.bind();
     this.resize();
@@ -133,6 +135,7 @@ export class GalaxyRenderer {
     if (this.timeline) { this.timeline = null; this.cb.onTimeline?.(0, n, true); }
     this.hover = -1;
     this.focus = -1;
+    this.bursts = [];
     this.following = false;
     this.trans = null;
     this.matches.clear();
@@ -278,7 +281,11 @@ export class GalaxyRenderer {
     this.setFocus(i);
     const targetK = clampK(Math.max(this.cam.k, Math.min(3, 26 / (this.layout!.orbits[i]?.size ?? 6))));
     this.following = false;
-    this.flyTo(() => ({ x: this.pos[2 * i], y: this.pos[2 * i + 1], k: targetK }), () => (this.following = true));
+    this.flyTo(() => ({ x: this.pos[2 * i], y: this.pos[2 * i + 1], k: targetK }), () => {
+      this.following = true;
+      // 抵達時從星球放出兩圈光波，告訴你「就是這顆」
+      if (!this.opts.reducedMotion && this.focus === i) { this.bursts.push({ i, t0: now() }); this.kick(); }
+    });
   }
 
   /** 取消目前選取的星球（資訊卡的關閉鈕用） */
@@ -333,7 +340,7 @@ export class GalaxyRenderer {
       (this.opts.rotate && !this.opts.reducedMotion) || (this.opts.twinkle && !this.opts.reducedMotion) ||
       !!this.trans || !!this.intro || !!this.timeline || !!this.camAnim || !!this.zoomTarget ||
       Math.abs(this.hl - this.hlTarget) > 0.01 || Math.hypot(this.vel.x, this.vel.y) > 0.01 ||
-      this.meteors.length > 0 || this.following || (this.focus >= 0 && !this.opts.reducedMotion) ||
+      this.meteors.length > 0 || this.bursts.length > 0 || (this.hoverFx.i >= 0 && now() - this.hoverFx.t0 < 260) || this.following || (this.focus >= 0 && !this.opts.reducedMotion) ||
       (this.matches.size > 0 && !this.opts.reducedMotion)
     );
   }
@@ -562,6 +569,14 @@ export class GalaxyRenderer {
     ctx.lineWidth = 1.5;
     for (const m of this.matches) this.halo(m, `rgba(255,214,102,${0.5 + 0.4 * pulse})`, 6 + pulse * 5);
     if (this.focus >= 0) this.halo(this.focus, `rgba(255,255,255,${0.55 + 0.35 * pulse})`, 8 + pulse * 6);
+    this.drawBursts(t, L, g);
+    // 滑到星球上：細光圈在 0.2 秒內淡入、從外往內收
+    if (this.hover >= 0 && this.hover !== this.focus) {
+      if (this.hoverFx.i !== this.hover) this.hoverFx = { i: this.hover, t0: t };
+      const q = this.opts.reducedMotion ? 1 : easeOutCubic(clamp01((t - this.hoverFx.t0) / 220));
+      const hue = L.galaxies[g.nodes[this.hover].group]?.hue ?? 210;
+      this.halo(this.hover, `hsla(${hue},90%,82%,${0.75 * q})`, 5 + (1 - q) * 10);
+    } else this.hoverFx.i = -1;
 
     if (this.opts.labels) this.drawLabels(g, L, focusSet);
     if (this.hover >= 0) this.drawTooltip(g, this.hover);
@@ -726,6 +741,29 @@ export class GalaxyRenderer {
     ctx.ellipse(0, 0, r * 1.85, r * 1.85 * tilt, 0, Math.PI * 0.05, Math.PI * 0.95, true);
     ctx.stroke();
     ctx.restore();
+  }
+
+  /** 抵達光波：兩圈從星球往外擴散、變淡，0.9 秒結束 */
+  private drawBursts(t: number, L: Layout, g: Graph): void {
+    if (!this.bursts.length) return;
+    const ctx = this.ctx;
+    this.bursts = this.bursts.filter((b) => t - b.t0 < 900);
+    for (const b of this.bursts) {
+      const sx = this.spos[2 * b.i], sy = this.spos[2 * b.i + 1];
+      if (Number.isNaN(sx)) continue;
+      const hue = L.galaxies[g.nodes[b.i].group]?.hue ?? 210;
+      for (const delay of [0, 160]) {
+        const p = clamp01((t - b.t0 - delay) / 740);
+        if (p <= 0 || p >= 1) continue;
+        const e = easeOutCubic(p);
+        ctx.lineWidth = 2.2 * (1 - p) + 0.4;
+        ctx.strokeStyle = `hsla(${hue},95%,80%,${0.85 * (1 - p)})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, this.srad[b.i] + 6 + e * 46, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    ctx.lineWidth = 1.5;
   }
 
   private halo(i: number, color: string, extra: number): void {

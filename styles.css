@@ -2,8 +2,9 @@
 
 .gg-root {
   container: gg / inline-size;
-  --gg-hand: "Caveat", "LXGW WenKai TC", var(--font-interface);
-  --gg-body: "LXGW WenKai TC", var(--font-interface);
+  /* 蘋方字體：Apple 裝置用內建蘋方，其他裝置用思源黑體（可在設定關掉） */
+  --gg-title: "PingFang TC", "PingFang SC", "Noto Sans TC", var(--font-interface);
+  --gg-body: "PingFang TC", "PingFang SC", "Noto Sans TC", var(--font-interface);
   position: relative;
   padding: 0 !important;
   overflow: hidden;
@@ -11,7 +12,7 @@
   color: #eef1ff;
   font-family: var(--gg-body);
 }
-.gg-root.gg-plain { --gg-hand: var(--font-interface); --gg-body: var(--font-interface); }
+.gg-root.gg-plain { --gg-title: var(--font-interface); --gg-body: var(--font-interface); }
 .gg-stage { position: absolute; inset: 0; font-family: var(--gg-body); }
 .gg-canvas { display: block; outline: none; cursor: grab; touch-action: none; }
 .gg-canvas.is-hovering { cursor: pointer; }
@@ -32,7 +33,8 @@
   border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 999px; box-shadow: none;
   transition: background 0.2s, border-color 0.2s, transform 0.2s;
 }
-.gg-toolbar button:hover { transform: translateY(-1px); border-color: rgba(255, 255, 255, 0.5); }
+@media (hover: hover) { .gg-toolbar button:hover { transform: translateY(-1px); border-color: rgba(255, 255, 255, 0.5); } }
+.gg-toolbar button:active, .gg-card-actions button:active, .gg-legend-row:active { transform: scale(0.94); transition-duration: 0.06s; }
 .gg-root .gg-toolbar select.gg-select {
   background-color: rgba(255, 255, 255, 0.06);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23FFF' opacity='0.7' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 15 5 5 5-5'/%3E%3Cpath d='m7 9 5-5 5 5'/%3E%3C/svg%3E");
@@ -81,7 +83,7 @@
   animation: gg-rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1.2) both; animation-delay: var(--gg-delay, 0ms);
   transition: border-color 0.2s, transform 0.2s;
 }
-.gg-root .gg-legend-row:hover { transform: translateX(4px); border-color: hsl(var(--gg-hue), 90%, 70%); }
+@media (hover: hover) { .gg-root .gg-legend-row:hover { transform: translateX(4px); border-color: hsl(var(--gg-hue), 90%, 70%); } }
 .gg-dot { width: 10px; height: 10px; border-radius: 50%; background: hsl(var(--gg-hue), 80%, 65%); box-shadow: 0 0 10px hsl(var(--gg-hue), 90%, 60%); }
 .gg-legend-n { color: #9aa3d6; margin-left: auto; padding-left: 8px; }
 .gg-legend-more { font-size: 12px; color: #9aa3d6; padding-left: 10px; }
@@ -110,7 +112,7 @@
 /* 電腦版右下角有 Obsidian 的狀態列，資訊卡往上讓一點 */
 body:not(.is-mobile) .gg-card { bottom: 36px; }
 .gg-card-galaxy { font-size: 12px; color: hsl(var(--gg-hue), 85%, 78%); }
-.gg-card-title { font-family: var(--gg-hand); font-size: 26px; font-weight: 700; line-height: 1.15; margin: 2px 0 4px; overflow-wrap: anywhere; }
+.gg-card-title { font-family: var(--gg-title); font-size: 21px; font-weight: 600; line-height: 1.15; margin: 2px 0 4px; overflow-wrap: anywhere; }
 .gg-card-meta { font-size: 13px; color: #aab3e8; }
 .gg-card-actions { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
 .gg-card-actions button { font-family: var(--gg-body); border-radius: 999px; }
@@ -123,14 +125,14 @@ body:not(.is-mobile) .gg-card { bottom: 36px; }
 /* 窄窗格：資訊卡變成貼底的整條卡片，按鈕放大好點 */
 @container gg (max-width: 560px) {
   .gg-card { left: 10px; right: 10px; width: auto; padding: 14px 16px 16px; border-radius: 18px; }
-  .gg-card-title { font-size: 23px; }
+  .gg-card-title { font-size: 20px; }
   .gg-card-actions button { flex: 1 1 0; }
 }
 
 /* 中央大字：切換星系樣式時出現 */
 .gg-banner {
   position: absolute; left: 50%; top: 64px; z-index: 2; pointer-events: none;
-  font-family: var(--gg-hand); font-size: 34px; font-weight: 700; color: #fff;
+  font-family: var(--gg-title); font-size: 28px; font-weight: 600; color: #fff;
   text-shadow: 0 0 24px rgba(140, 160, 255, 0.9);
   opacity: 0; transform: translate(-50%, -10px);
   transition: opacity 0.4s, transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1.3);
@@ -145,7 +147,7 @@ body:not(.is-mobile) .gg-card { bottom: 36px; }
   color: #eef1ff; opacity: 0; pointer-events: none; transition: opacity .35s ease, transform .5s cubic-bezier(.2,.8,.2,1.3);
 }
 .gg-timeline.is-on { opacity: 1; transform: translate(-50%, 0); }
-.gg-tl-date { font-family: var(--gg-hand); font-size: 30px; line-height: 1.1; }
+.gg-tl-date { font-family: var(--gg-title); font-size: 24px; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .gg-tl-count { font-size: 13px; color: #aab3e8; margin: 2px 0 8px; font-variant-numeric: tabular-nums; }
 .gg-tl-bar { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .14); overflow: hidden; }
 .gg-tl-bar > div { height: 100%; background: linear-gradient(90deg, #7fa2ff, #ff5c7a); border-radius: 2px; transition: width .12s linear; }
@@ -175,7 +177,7 @@ body:not(.is-mobile) .gg-card { bottom: 36px; }
 }
 .gg-tour-card.is-in { animation: gg-pop 0.45s cubic-bezier(0.2, 0.8, 0.2, 1.25) both; }
 .gg-tour-step { font-size: 12px; color: #9aa3d6; margin-top: 12px; }
-.gg-tour-title { font-family: var(--gg-hand); font-size: 30px; font-weight: 700; margin: 2px 0 6px; line-height: 1.1; color: #fff; }
+.gg-tour-title { font-family: var(--gg-title); font-size: 24px; font-weight: 600; margin: 2px 0 6px; line-height: 1.1; color: #fff; }
 .gg-tour-text { margin: 0; color: #cfd5f7; line-height: 1.6; }
 .gg-tour-dots { display: flex; gap: 6px; margin: 14px 0 12px; }
 .gg-tour-dots span { width: 8px; height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.2); transition: width 0.3s, background 0.3s; }
