@@ -67,6 +67,9 @@ export class GalaxyRenderer {
   private following = false;
   private bursts: { i: number; t0: number }[] = []; // 鏡頭抵達星球時的光波
   private hoverFx = { i: -1, t0: 0 };                // 滑到星球上時的光圈淡入
+  private tagShown: Set<number> | null = null; // 標籤篩選：留下來的星球
+  private tagOn = false;
+  private tagMix = 0;                            // 篩選淡入淡出 0..1
   private hl = 0;            // 高亮混合 0..1（動畫）
   private hlTarget = 0;
   private matches = new Set<number>();
@@ -136,6 +139,7 @@ export class GalaxyRenderer {
     this.hover = -1;
     this.focus = -1;
     this.bursts = [];
+    this.tagShown = null; this.tagOn = false; this.tagMix = 0;
     this.following = false;
     this.trans = null;
     this.matches.clear();
@@ -227,6 +231,34 @@ export class GalaxyRenderer {
     }
     this.kick();
     return this.matches.size;
+  }
+
+  /** 標籤篩選：只亮出有這個標籤（含子標籤）的星球；傳 null 取消。回傳符合幾顆 */
+  setTagFilter(tag: string | null): number {
+    const g = this.graph;
+    if (!tag || !g) { this.tagOn = false; this.kick(); return 0; }
+    const t = tag.toLowerCase();
+    const set = new Set<number>();
+    g.nodes.forEach((n) => { if (n.tags.some((x) => { const v = x.toLowerCase(); return v === t || v.startsWith(t + "/"); })) set.add(n.id); });
+    this.tagShown = set;
+    this.tagOn = true;
+    this.kick();
+    return set.size;
+  }
+
+  /** 隨機挑一顆星球飛過去；比較久沒改的筆記機會比較大，舊筆記才會被想起來 */
+  wander(): string | null {
+    const g = this.graph;
+    if (!g || !g.nodes.length) return null;
+    const nowMs = Date.now();
+    const pool = this.tagOn && this.tagShown?.size ? [...this.tagShown] : g.nodes.map((n) => n.id);
+    const weights = pool.map((i) => { const m = g.nodes[i].mtime; return m ? 1 + Math.min(12, (nowMs - m) / 2_592_000_000) : 1; });
+    let r = Math.random() * weights.reduce((a, b) => a + b, 0);
+    let pick = pool[0];
+    for (let k = 0; k < pool.length; k++) { r -= weights[k]; if (r <= 0) { pick = pool[k]; break; } }
+    if (pick === this.focus && pool.length > 1) pick = pool[(pool.indexOf(pick) + 1) % pool.length];
+    this.focusNode(pick);
+    return g.nodes[pick].title;
   }
 
   firstMatch(): number {
@@ -339,8 +371,8 @@ export class GalaxyRenderer {
     return (
       (this.opts.rotate && !this.opts.reducedMotion) || (this.opts.twinkle && !this.opts.reducedMotion) ||
       !!this.trans || !!this.intro || !!this.timeline || !!this.camAnim || !!this.zoomTarget ||
-      Math.abs(this.hl - this.hlTarget) > 0.01 || Math.hypot(this.vel.x, this.vel.y) > 0.01 ||
-      this.meteors.length > 0 || this.bursts.length > 0 || (this.hoverFx.i >= 0 && now() - this.hoverFx.t0 < 260) || this.following || (this.focus >= 0 && !this.opts.reducedMotion) ||
+      Math.abs(this.hl - this.hlTarget) > 0.01 || Math.abs(this.tagMix - (this.tagOn ? 1 : 0)) > 0.01 || Math.hypot(this.vel.x, this.vel.y) > 0.01 ||
+      this.meteors.length > 0 || this.bursts.length > 0 || (this.hoverFx.i >= 0 && now() - this.hoverFx.t0 < 320) || this.following || (this.focus >= 0 && !this.opts.reducedMotion) ||
       (this.matches.size > 0 && !this.opts.reducedMotion)
     );
   }
@@ -463,6 +495,9 @@ export class GalaxyRenderer {
     this.hlTarget = this.hover >= 0 || this.focus >= 0 ? 1 : 0;
     const hf = reduced ? 1 : 1 - Math.pow(0.0001, dt);
     this.hl += (this.hlTarget - this.hl) * hf;
+    const tagTarget = this.tagOn ? 1 : 0;
+    this.tagMix += (tagTarget - this.tagMix) * (reduced ? 1 : 1 - Math.pow(0.002, dt));
+    if (!this.tagOn && this.tagMix < 0.01) { this.tagMix = 0; this.tagShown = null; }
 
     // 流星
     if (!reduced && this.opts.twinkle) {
@@ -543,6 +578,7 @@ export class GalaxyRenderer {
       if (Number.isNaN(sx) || sx + r * 3 < 0 || sx - r * 3 > w || sy + r * 3 < 0 || sy - r * 3 > h) continue;
       const lit = !focusSet || focusSet.has(i) || this.matches.has(i);
       let a = this.alpha[i] * (lit ? 1 : dimmed);
+      if (this.tagShown && !this.tagShown.has(i)) a *= 1 - 0.88 * this.tagMix;
       if (a <= 0.01) continue;
       const hue = L.galaxies[g.nodes[i].group]?.hue ?? 210;
       if (r < (heavy ? 2.6 : 1.8)) {
@@ -565,17 +601,17 @@ export class GalaxyRenderer {
     if (this.recent.size) this.drawRecent(t);
 
     // 搜尋結果、焦點的脈衝光圈
-    const pulse = this.opts.reducedMotion ? 0.5 : (Math.sin(t / 260) + 1) / 2;
+    const pulse = this.opts.reducedMotion ? 0.5 : (Math.sin(t / 420) + 1) / 2;
     ctx.lineWidth = 1.5;
     for (const m of this.matches) this.halo(m, `rgba(255,214,102,${0.5 + 0.4 * pulse})`, 6 + pulse * 5);
-    if (this.focus >= 0) this.halo(this.focus, `rgba(255,255,255,${0.55 + 0.35 * pulse})`, 8 + pulse * 6);
+    if (this.focus >= 0) this.halo(this.focus, `rgba(255,255,255,${0.45 + 0.3 * pulse})`, 7 + pulse * 4);
     this.drawBursts(t, L, g);
     // 滑到星球上：細光圈在 0.2 秒內淡入、從外往內收
     if (this.hover >= 0 && this.hover !== this.focus) {
       if (this.hoverFx.i !== this.hover) this.hoverFx = { i: this.hover, t0: t };
-      const q = this.opts.reducedMotion ? 1 : easeOutCubic(clamp01((t - this.hoverFx.t0) / 220));
+      const q = this.opts.reducedMotion ? 1 : easeOutCubic(clamp01((t - this.hoverFx.t0) / 280));
       const hue = L.galaxies[g.nodes[this.hover].group]?.hue ?? 210;
-      this.halo(this.hover, `hsla(${hue},90%,82%,${0.75 * q})`, 5 + (1 - q) * 10);
+      this.halo(this.hover, `hsla(${hue},90%,84%,${0.6 * q})`, 5 + (1 - q) * 7);
     } else this.hoverFx.i = -1;
 
     if (this.opts.labels) this.drawLabels(g, L, focusSet);
@@ -743,23 +779,25 @@ export class GalaxyRenderer {
     ctx.restore();
   }
 
-  /** 抵達光波：兩圈從星球往外擴散、變淡，0.9 秒結束 */
+  /** 抵達光波：一圈柔光從星球慢慢擴散、淡掉，後面跟一圈更淡的，1.1 秒結束 */
   private drawBursts(t: number, L: Layout, g: Graph): void {
     if (!this.bursts.length) return;
     const ctx = this.ctx;
-    this.bursts = this.bursts.filter((b) => t - b.t0 < 900);
+    this.bursts = this.bursts.filter((b) => t - b.t0 < 1100);
     for (const b of this.bursts) {
       const sx = this.spos[2 * b.i], sy = this.spos[2 * b.i + 1];
-      if (Number.isNaN(sx)) continue;
+      if (Number.isNaN(sx) || !g.nodes[b.i]) continue;
       const hue = L.galaxies[g.nodes[b.i].group]?.hue ?? 210;
-      for (const delay of [0, 160]) {
-        const p = clamp01((t - b.t0 - delay) / 740);
+      const r0 = this.srad[b.i] + 4;
+      for (const [delay, strength] of [[0, 0.6], [220, 0.3]] as const) {
+        const p = clamp01((t - b.t0 - delay) / 880);
         if (p <= 0 || p >= 1) continue;
         const e = easeOutCubic(p);
-        ctx.lineWidth = 2.2 * (1 - p) + 0.4;
-        ctx.strokeStyle = `hsla(${hue},95%,80%,${0.85 * (1 - p)})`;
+        const fade = (1 - p) * (1 - p);
+        ctx.lineWidth = 1.4 * (1 - e) + 0.4;
+        ctx.strokeStyle = `hsla(${hue},90%,84%,${strength * fade})`;
         ctx.beginPath();
-        ctx.arc(sx, sy, this.srad[b.i] + 6 + e * 46, 0, Math.PI * 2);
+        ctx.arc(sx, sy, r0 + e * 36, 0, Math.PI * 2);
         ctx.stroke();
       }
     }
@@ -827,7 +865,9 @@ export class GalaxyRenderer {
     for (let i = 0; i < g.nodes.length; i++) {
       if (i === this.focus || this.matches.has(i)) continue;
       const r = this.srad[i];
-      if (r > 7 || (hot && hot.has(i) && this.hl > 0.3)) rest.push(i);
+      const tagged = !!this.tagShown && this.tagMix > 0.5;
+      if (tagged && !this.tagShown!.has(i)) continue;
+      if (r > 7 || (hot && hot.has(i) && this.hl > 0.3) || (tagged && r > 3)) rest.push(i);
     }
     rest.sort((a, b) => this.srad[b] - this.srad[a]);
     let drawn = 0;

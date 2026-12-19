@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildGraph, groupKey, neighborhood, subgraph, FRINGE_GALAXY, ROOT_GALAXY } from "../src/graph.ts";
+import { buildGraph, groupKey, neighborhood, orphanNotes, subgraph, topTags, FRINGE_GALAXY, ROOT_GALAXY } from "../src/graph.ts";
 
 const files = [
   { path: "A/a1.md", tags: ["#x"] },
@@ -102,4 +102,15 @@ test("時間文字", async () => {
   assert.equal(ago(now - 3 * 86400e3, now), "3 天前");
   assert.equal(ago(now - 400 * 86400e3, now), "1 年前");
   assert.match(monthLabel(Date.UTC(2026, 2, 15)), /^2026 年 3 月$/);
+});
+
+test("topTags：照使用次數排，子標籤算在上層標籤", () => {
+  const g = buildGraph(files, links, opt);
+  assert.deepEqual(topTags(g), [{ tag: "#x", count: 2 }, { tag: "#y", count: 1 }]);
+  assert.equal(topTags(g, 1).length, 1);
+});
+
+test("orphanNotes：只列沒有任何連結的筆記", () => {
+  const g = buildGraph(files, links, opt);
+  assert.deepEqual(orphanNotes(g).map((n) => n.path), ["lonely.md"]);
 });

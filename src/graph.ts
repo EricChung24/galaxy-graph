@@ -224,3 +224,25 @@ export function recentIds(g: Graph, now: number, days: number, max = 40): number
     .slice(0, max)
     .map((n) => n.id);
 }
+
+/** 最常用的標籤（只算最上層，#專案/A 算在 #專案），給標籤篩選選單用 */
+export function topTags(g: Graph, limit = 40): { tag: string; count: number }[] {
+  const counts = new Map<string, { tag: string; count: number }>();
+  for (const n of g.nodes) {
+    const seen = new Set<string>();
+    for (const raw of n.tags) {
+      const top = raw.split("/")[0];
+      const key = top.toLowerCase();
+      if (!top || top === "#" || seen.has(key)) continue;
+      seen.add(key);
+      const c = counts.get(key);
+      if (c) c.count++; else counts.set(key, { tag: top, count: 1 });
+    }
+  }
+  return [...counts.values()].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag)).slice(0, limit);
+}
+
+/** 流浪彗星：還沒有任何連結的筆記，最近改過的排前面 */
+export function orphanNotes(g: Graph): GNode[] {
+  return g.nodes.filter((n) => n.degree === 0).sort((a, b) => b.mtime - a.mtime);
+}

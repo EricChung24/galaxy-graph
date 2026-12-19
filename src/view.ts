@@ -1,5 +1,5 @@
-import { ItemView, MarkdownView, Notice, TFile, getAllTags, setIcon, type WorkspaceLeaf } from "obsidian";
-import { buildGraph, neighborhood, subgraph, type FileInfo, type Graph } from "./graph.ts";
+import { FuzzySuggestModal, ItemView, MarkdownView, Notice, TFile, getAllTags, setIcon, type App, type WorkspaceLeaf } from "obsidian";
+import { buildGraph, neighborhood, orphanNotes, subgraph, topTags, type FileInfo, type GNode, type Graph } from "./graph.ts";
 import { ago, monthLabel } from "./time.ts";
 import { computeLayout, computeLocalLayout, STYLE_LABELS, STYLES, type Layout, type StyleChoice } from "./layout.ts";
 import { GalaxyRenderer, prefersReducedMotion, type LinkMode } from "./render.ts";
@@ -23,6 +23,7 @@ export class GalaxyView extends ItemView {
   private legendEl!: HTMLElement;
   private card!: HTMLElement;
   private closeMore: () => void = () => {};
+  private tagSel: HTMLSelectElement | null = null;
   private banner!: HTMLElement;
   private countEl!: HTMLElement;
   private tourTimer = 0;
@@ -138,6 +139,11 @@ export class GalaxyView extends ItemView {
     links.value = this.plugin.settings.linkMode;
     links.onchange = () => this.renderer?.setOptions({ linkMode: links.value as LinkMode });
 
+    // 標籤篩選：只亮出有這個標籤的星球
+    const tagSel = opts.createEl("select", { cls: "dropdown gg-select gg-tagsel", attr: { "aria-label": "標籤篩選" } });
+    tagSel.onchange = () => { this.applyTag(tagSel.value || null); this.closeMore(); };
+    this.tagSel = tagSel;
+
     const spin = this.iconButton(opts, "rotate-cw", "公轉 開／關");
     spin.toggleClass("is-active", !!this.renderer?.opts.rotate || this.plugin.settings.rotate);
     spin.onclick = () => {
@@ -157,8 +163,44 @@ export class GalaxyView extends ItemView {
     fit.onclick = () => this.renderer?.fit();
     const refresh = this.iconButton(tools, "refresh-cw", "重新整理");
     refresh.onclick = () => this.rebuild({ intro: true });
+    const wander = this.iconButton(tools, "shuffle", "隨機漫遊：飛到一顆舊筆記");
+    wander.onclick = () => this.wander();
+    const comets = this.iconButton(tools, "unlink", "流浪彗星：還沒有連結的筆記");
+    comets.onclick = () => this.pickComet();
     const help = this.iconButton(tools, "help-circle", "怎麼使用");
     help.onclick = () => this.tour();
+  }
+
+  /** 重新整理標籤選單（換資料時呼叫）；原本選的標籤還在就保留 */
+  private renderTags() {
+    const sel = this.tagSel, g = this.shown;
+    if (!sel || !g) return;
+    const keep = sel.value;
+    sel.empty();
+    sel.createEl("option", { text: "全部標籤", value: "" });
+    const tags = topTags(g);
+    tags.forEach((t) => sel.createEl("option", { text: `${t.tag}（${t.count}）`, value: t.tag }));
+    sel.toggleClass("is-empty", !tags.length);
+    sel.value = tags.some((t) => t.tag === keep) ? keep : "";
+    sel.toggleClass("is-active", !!sel.value);
+    this.renderer?.setTagFilter(sel.value || null);
+  }
+
+  private applyTag(tag: string | null) {
+    const n = this.renderer?.setTagFilter(tag) ?? 0;
+    this.tagSel?.toggleClass("is-active", !!tag);
+    this.flash(tag ? `${tag}・${n} 顆星球` : "顯示全部星球");
+  }
+
+  wander() {
+    const title = this.renderer?.wander();
+    if (title) this.flash(`隨機漫遊・${title}`);
+  }
+
+  pickComet() {
+    const list = this.shown ? orphanNotes(this.shown) : [];
+    if (!list.length) { new Notice("沒有流浪彗星：每篇筆記都有連結了"); return; }
+    new CometPicker(this.app, list, (n) => this.renderer?.focusPath(n.path)).open();
   }
 
   replay() {
@@ -238,6 +280,7 @@ export class GalaxyView extends ItemView {
       if (side * box.height < under * box.width) l = side; else b = under;
     }
     r.insets = { t, r: 0, b, l };
+    root.style.setProperty("--gg-top", `${Math.round(t)}px`);
   }
 
   private renderLegend() {
@@ -309,6 +352,7 @@ export class GalaxyView extends ItemView {
     this.renderLegend();
     this.measureInsets();
     this.renderer.setData(this.full, this.layout, { intro: !!how.intro, keepCamera: !how.intro });
+    this.renderTags();
     if (how.intro) this.flash(`${this.full.galaxies.length} 個星系・${this.full.nodes.length} 顆星球`);
   }
 
@@ -328,6 +372,7 @@ export class GalaxyView extends ItemView {
     this.renderLegend();
     this.measureInsets();
     this.renderer.setData(graph, this.layout, { intro });
+    this.renderTags();
     this.flash(`以「${c.title}」為太陽`);
   }
 
@@ -359,4 +404,15 @@ export class GalaxyView extends ItemView {
     this.renderer?.setOptions({ twinkle: s.twinkle, labels: s.labels, speed: s.speed, comets: s.comets, recentDays: s.recentDays });
     this.rebuild({ intro: false });
   }
+}
+
+/** 流浪彗星清單：還沒有連結的筆記，選一顆就飛過去 */
+class CometPicker extends FuzzySuggestModal<GNode> {
+  constructor(app: App, private list: GNode[], private onPick: (n: GNode) => void) {
+    super(app);
+    this.setPlaceholder(`選一顆流浪彗星飛過去（共 ${list.length} 顆）`);
+  }
+  getItems(): GNode[] { return this.list; }
+  getItemText(n: GNode): string { return n.path.replace(/\.md$/i, ""); }
+  onChooseItem(n: GNode): void { this.onPick(n); }
 }

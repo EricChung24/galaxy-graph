@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fitBounds, flyDuration, flyPath, screenToWorld, worldToScreen, zoomAt, MAX_K, MIN_K } from "../src/camera.ts";
+import { fitBounds, flyDuration, flyPath, screenToWorld, worldToScreen, zoomAt, MAX_K, MIN_K , cubicBezier } from "../src/camera.ts";
 
 const close = (a: number, b: number, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} ≈ ${b}`);
 
@@ -35,5 +35,14 @@ test("飛行：起點終點正確，遠距離時中途會先拉遠", () => {
   close(p(0).x, 0); close(p(1).x, 5000); close(p(1).k, 2);
   assert.ok(p(0.5).k < 1, `中途 k=${p(0.5).k}`);
   assert.equal(flyDuration(a, b, true), 0);
-  assert.ok(flyDuration(a, b, false) > 500 && flyDuration(a, b, false) <= 1600);
+  assert.ok(flyDuration(a, b, false) > 500 && flyDuration(a, b, false) <= 1800);
+});
+
+test("cubicBezier：兩端固定、單調遞增，和 CSS 曲線一樣", () => {
+  const f = cubicBezier(0.45, 0, 0.15, 1);
+  assert.equal(f(0), 0);
+  assert.equal(f(1), 1);
+  let prev = 0;
+  for (let x = 0.05; x < 1; x += 0.05) { const y = f(x); assert.ok(y >= prev - 1e-9); prev = y; }
+  assert.ok(f(0.8) > 0.95, "後段要很快接近終點，慢慢停下");
 });

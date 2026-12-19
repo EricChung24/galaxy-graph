@@ -31,6 +31,27 @@ export function fitBounds(
 
 export const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 export const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
+/** CSS 那種 cubic-bezier 曲線（x 方向用牛頓法反求），讓鏡頭和介面用同一種手感 */
+export function cubicBezier(x1: number, y1: number, x2: number, y2: number): (t: number) => number {
+  const bx = (t: number) => 3 * x1 * t * (1 - t) ** 2 + 3 * x2 * t * t * (1 - t) + t ** 3;
+  const by = (t: number) => 3 * y1 * t * (1 - t) ** 2 + 3 * y2 * t * t * (1 - t) + t ** 3;
+  const dx = (t: number) => 3 * x1 * (1 - t) ** 2 + 6 * (x2 - x1) * t * (1 - t) + 3 * (1 - x2) * t * t;
+  return (x: number) => {
+    if (x <= 0) return 0;
+    if (x >= 1) return 1;
+    let t = x;
+    for (let i = 0; i < 6; i++) {
+      const d = dx(t);
+      if (Math.abs(d) < 1e-6) break;
+      t -= (bx(t) - x) / d;
+      t = Math.min(1, Math.max(0, t));
+    }
+    return by(t);
+  };
+}
+/** 鏡頭飛行：起步溫和、中段加速、最後很長一段慢慢停下 */
+export const easeFly = cubicBezier(0.45, 0, 0.15, 1);
+
 export const easeOutBack = (t: number) => {
   const c1 = 1.4, c3 = c1 + 1;
   return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
@@ -47,7 +68,7 @@ export function flyPath(a: Cam, b: Cam, w: number, h: number): (t: number) => Ca
   const midK = clampK(Math.min(a.k, b.k, viewK));
   const la = Math.log(a.k), lb = Math.log(b.k), lm = Math.log(midK);
   return (t: number) => {
-    const e = easeInOutCubic(Math.min(1, Math.max(0, t)));
+    const e = easeFly(Math.min(1, Math.max(0, t)));
     // 拋物線：t=0 → a.k，t=0.5 附近 → midK，t=1 → b.k
     const lin = la + (lb - la) * e;
     const bump = (lm - Math.min(la, lb)) * 4 * e * (1 - e);
@@ -59,5 +80,5 @@ export function flyPath(a: Cam, b: Cam, w: number, h: number): (t: number) => Ca
 export function flyDuration(a: Cam, b: Cam, reduced: boolean): number {
   if (reduced) return 0;
   const d = Math.hypot(b.x - a.x, b.y - a.y) * Math.max(a.k, b.k);
-  return Math.min(1600, 550 + Math.sqrt(d) * 18 + Math.abs(Math.log(b.k / a.k)) * 120);
+  return Math.min(1800, 650 + Math.sqrt(d) * 18 + Math.abs(Math.log(b.k / a.k)) * 140);
 }
