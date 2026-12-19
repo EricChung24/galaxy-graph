@@ -47,7 +47,26 @@
 .gg-find { position: relative; flex: 1 1 9em; min-width: 8em; max-width: 18em; display: flex; }
 .gg-toolbar .gg-search { width: 100%; padding: 0 52px 0 12px; }
 .gg-count { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 12px; color: #aab3e8; pointer-events: none; }
-.gg-tools { display: flex; gap: 6px; margin-left: auto; }
+.gg-tools { display: flex; gap: 6px; margin-left: auto; order: 4; }
+.gg-seg { order: 1; }
+.gg-opts { display: flex; gap: 6px; align-items: center; order: 2; }
+.gg-find { order: 3; }
+.gg-toolbar .gg-more { display: none; }
+
+/* 窄窗格（手機、側邊欄）：工具列只留一行，其他收進「更多」 */
+@container gg (max-width: 560px) {
+  .gg-toolbar { flex-wrap: wrap; }
+  .gg-toolbar .gg-find { order: 2; flex: 1 1 0; min-width: 0; max-width: none; }
+  .gg-toolbar .gg-more { display: inline-flex; order: 3; }
+  .gg-toolbar .gg-opts, .gg-toolbar .gg-tools { display: none; }
+  .gg-toolbar.is-open .gg-opts, .gg-toolbar.is-open .gg-tools {
+    display: flex; flex: 1 1 100%; flex-wrap: wrap; margin-left: 0;
+    animation: gg-pop 0.28s cubic-bezier(0.2, 0.8, 0.2, 1.1) both;
+  }
+  .gg-toolbar.is-open .gg-opts { order: 4; }
+  .gg-toolbar.is-open .gg-tools { order: 5; justify-content: space-between; animation-delay: 0.04s; }
+  .gg-toolbar.is-open .gg-opts select { flex: 1 1 0; min-width: 0; }
+}
 
 /* 星系圖例：一個一個浮上來 */
 .gg-legend {
@@ -95,6 +114,18 @@ body:not(.is-mobile) .gg-card { bottom: 36px; }
 .gg-card-meta { font-size: 13px; color: #aab3e8; }
 .gg-card-actions { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
 .gg-card-actions button { font-family: var(--gg-body); border-radius: 999px; }
+.gg-card .gg-card-close {
+  position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; padding: 0; border-radius: 50%;
+  color: #aab3e8; background: rgba(255, 255, 255, 0.06); border: none; box-shadow: none;
+}
+.gg-card .gg-card-close:hover { color: #fff; background: rgba(255, 255, 255, 0.14); }
+.gg-card-galaxy { padding-right: 30px; }
+/* 窄窗格：資訊卡變成貼底的整條卡片，按鈕放大好點 */
+@container gg (max-width: 560px) {
+  .gg-card { left: 10px; right: 10px; width: auto; padding: 14px 16px 16px; border-radius: 18px; }
+  .gg-card-title { font-size: 23px; }
+  .gg-card-actions button { flex: 1 1 0; }
+}
 
 /* 中央大字：切換星系樣式時出現 */
 .gg-banner {
@@ -188,3 +219,8 @@ body:not(.is-mobile) .gg-card { bottom: 36px; }
 /* 手機：圖例和卡片讓開底部的導覽列 */
 .is-mobile .gg-legend { bottom: calc(10px + var(--navbar-height, 0px) + var(--navbar-bottom-offset, 0px)); }
 .is-mobile .gg-card { bottom: calc(10px + var(--navbar-height, 0px) + var(--navbar-bottom-offset, 0px)); }
+/* 手機：按鈕放大到手指好按的大小 */
+.is-mobile .gg-toolbar button, .is-mobile .gg-toolbar select, .is-mobile .gg-toolbar input { height: 38px; font-size: 15px; }
+.is-mobile .gg-icon { width: 38px; }
+.is-mobile .gg-card-actions button { height: 42px; font-size: 15px; }
+.is-mobile .gg-card .gg-card-close { width: 32px; height: 32px; }

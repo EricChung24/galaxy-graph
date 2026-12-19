@@ -22,6 +22,7 @@ export class GalaxyView extends ItemView {
   private stage!: HTMLElement;
   private legendEl!: HTMLElement;
   private card!: HTMLElement;
+  private closeMore: () => void = () => {};
   private banner!: HTMLElement;
   private countEl!: HTMLElement;
   private tourTimer = 0;
@@ -47,6 +48,8 @@ export class GalaxyView extends ItemView {
     root.toggleClass("gg-plain", !this.plugin.settings.handwriting);
     this.stage = root.createDiv({ cls: "gg-stage" });
     this.buildToolbar(root);
+    // 點星空時把展開的「更多」收起來
+    this.registerDomEvent(this.stage, "pointerdown", () => this.closeMore());
     this.legendEl = root.createDiv({ cls: "gg-legend" });
     this.card = root.createDiv({ cls: "gg-card" });
     this.banner = root.createDiv({ cls: "gg-banner" });
@@ -99,25 +102,6 @@ export class GalaxyView extends ItemView {
       this.mode = "local"; this.localPath = f.path; setSeg("local"); this.showLocal(true);
     };
 
-    const style = bar.createEl("select", { cls: "dropdown gg-select", attr: { "aria-label": "星系樣式" } });
-    (["mixed", ...STYLES] as StyleChoice[]).forEach((k) => style.createEl("option", { text: STYLE_LABELS[k], value: k }));
-    style.value = this.style;
-    style.onchange = () => this.setStyle(style.value as StyleChoice);
-
-    const links = bar.createEl("select", { cls: "dropdown gg-select", attr: { "aria-label": "星軌" } });
-    ([["all", "全部星軌"], ["within", "只看星系內"], ["none", "隱藏星軌"]] as [LinkMode, string][])
-      .forEach(([v, t]) => links.createEl("option", { text: t, value: v }));
-    links.value = this.plugin.settings.linkMode;
-    links.onchange = () => this.renderer?.setOptions({ linkMode: links.value as LinkMode });
-
-    const spin = this.iconButton(bar, "rotate-cw", "公轉 開／關");
-    spin.toggleClass("is-active", !!this.renderer?.opts.rotate || this.plugin.settings.rotate);
-    spin.onclick = () => {
-      const on = !this.renderer?.opts.rotate;
-      this.renderer?.setOptions({ rotate: on });
-      spin.toggleClass("is-active", on);
-    };
-
     const find = bar.createDiv({ cls: "gg-find" });
     const search = find.createEl("input", { cls: "gg-search", attr: { type: "search", placeholder: "找星球…", "aria-label": "找星球" } });
     search.oninput = () => {
@@ -129,6 +113,38 @@ export class GalaxyView extends ItemView {
       if (e.key === "Escape") { search.value = ""; search.oninput?.(new Event("input")); }
     };
     this.countEl = find.createSpan({ cls: "gg-count" });
+
+    // 手機或窄窗格：樣式、星軌和小圖示收進「更多」，工具列只佔一行
+    const more = this.iconButton(bar, "sliders-horizontal", "更多選項");
+    more.addClass("gg-more");
+    more.setAttr("aria-expanded", "false");
+    more.onclick = () => {
+      const open = !bar.hasClass("is-open");
+      bar.toggleClass("is-open", open);
+      more.toggleClass("is-active", open);
+      more.setAttr("aria-expanded", String(open));
+    };
+    this.closeMore = () => { bar.removeClass("is-open"); more.removeClass("is-active"); more.setAttr("aria-expanded", "false"); };
+
+    const opts = bar.createDiv({ cls: "gg-opts" });
+    const style = opts.createEl("select", { cls: "dropdown gg-select", attr: { "aria-label": "星系樣式" } });
+    (["mixed", ...STYLES] as StyleChoice[]).forEach((k) => style.createEl("option", { text: STYLE_LABELS[k], value: k }));
+    style.value = this.style;
+    style.onchange = () => this.setStyle(style.value as StyleChoice);
+
+    const links = opts.createEl("select", { cls: "dropdown gg-select", attr: { "aria-label": "星軌" } });
+    ([["all", "全部星軌"], ["within", "只看星系內"], ["none", "隱藏星軌"]] as [LinkMode, string][])
+      .forEach(([v, t]) => links.createEl("option", { text: t, value: v }));
+    links.value = this.plugin.settings.linkMode;
+    links.onchange = () => this.renderer?.setOptions({ linkMode: links.value as LinkMode });
+
+    const spin = this.iconButton(opts, "rotate-cw", "公轉 開／關");
+    spin.toggleClass("is-active", !!this.renderer?.opts.rotate || this.plugin.settings.rotate);
+    spin.onclick = () => {
+      const on = !this.renderer?.opts.rotate;
+      this.renderer?.setOptions({ rotate: on });
+      spin.toggleClass("is-active", on);
+    };
 
     // 小圖示按鈕收在同一組，靠右；窄窗格時整組換到下一行，不會散開
     const tools = bar.createDiv({ cls: "gg-tools" });
@@ -249,6 +265,9 @@ export class GalaxyView extends ItemView {
     if (!n) return;
     this.card.empty();
     this.card.style.setProperty("--gg-hue", String(this.layout?.galaxies[n.group]?.hue ?? 210));
+    const close = this.iconButton(this.card, "x", "關閉");
+    close.addClass("gg-card-close");
+    close.onclick = () => this.renderer?.clearFocus();
     this.card.createDiv({ cls: "gg-card-galaxy", text: g.galaxies[n.group]?.name ?? "" });
     this.card.createDiv({ cls: "gg-card-title", text: n.title });
     const when = n.mtime ? `・${ago(n.mtime, Date.now())}修改` : "";

@@ -281,6 +281,11 @@ export class GalaxyRenderer {
     this.flyTo(() => ({ x: this.pos[2 * i], y: this.pos[2 * i + 1], k: targetK }), () => (this.following = true));
   }
 
+  /** 取消目前選取的星球（資訊卡的關閉鈕用） */
+  clearFocus(): void {
+    this.setFocus(-1);
+  }
+
   private setFocus(i: number): void {
     if (this.focus === i) return;
     this.focus = i;
