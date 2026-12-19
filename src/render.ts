@@ -929,14 +929,36 @@ export class GalaxyRenderer {
     const { ctx, w, h } = this;
     if (!this.bg) {
       const c = this.host.ownerDocument.createElement("canvas");
-      c.width = Math.max(1, Math.round(w / 2)); c.height = Math.max(1, Math.round(h / 2));
+      // 底紙用畫面原本的大小畫，星圖的細線才不會糊掉（只畫一次，存起來重用）
+      const d = this.dpr;
+      c.width = Math.max(1, Math.round(w * d)); c.height = Math.max(1, Math.round(h * d));
       const x = c.getContext("2d")!;
-      const g = x.createRadialGradient(c.width * 0.5, c.height * 0.42, 0, c.width * 0.5, c.height * 0.5, Math.max(c.width, c.height) * 0.75);
-      g.addColorStop(0, "#141a3a");
-      g.addColorStop(0.55, "#090c1f");
-      g.addColorStop(1, "#03040a");
+      x.scale(d, d);
+      const cw = w, ch = h;
+      const g = x.createRadialGradient(cw * 0.5, ch * 0.42, 0, cw * 0.5, ch * 0.5, Math.max(cw, ch) * 0.75);
+      g.addColorStop(0, "#172a5e");
+      g.addColorStop(0.55, "#0b1636");
+      g.addColorStop(1, "#050a1c");
       x.fillStyle = g;
-      x.fillRect(0, 0, c.width, c.height);
+      x.fillRect(0, 0, cw, ch);
+      // 藍曬星圖：淡淡的同心圓和經線，像一張星圖底紙
+      const cx = cw * 0.5, cy = ch * 0.5, far = Math.hypot(cx, cy);
+      x.lineWidth = 0.6;
+      x.strokeStyle = "rgba(170, 195, 255, 0.13)";
+      x.setLineDash([2, 6]);
+      for (let r = 140; r < far; r += 140) { x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.stroke(); }
+      x.setLineDash([]);
+      x.strokeStyle = "rgba(170, 195, 255, 0.07)";
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        x.beginPath(); x.moveTo(cx + Math.cos(a) * 140, cy + Math.sin(a) * 140); x.lineTo(cx + Math.cos(a) * far, cy + Math.sin(a) * far); x.stroke();
+      }
+      // 一條淡淡的黃銅虛線弧，page-369 的招牌（像星圖上的黃道）
+      x.setLineDash([5, 6]);
+      x.lineWidth = 1;
+      x.strokeStyle = "rgba(226, 162, 58, 0.2)";
+      x.beginPath(); x.ellipse(cx, cy + ch * 0.08, far * 0.95, ch * 0.34, -0.16, Math.PI * 0.92, Math.PI * 2.08); x.stroke();
+      x.setLineDash([]);
       this.bg = c;
     }
     ctx.drawImage(this.bg, 0, 0, w, h);

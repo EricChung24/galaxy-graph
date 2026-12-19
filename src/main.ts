@@ -49,7 +49,13 @@ export default class GalaxyGraphPlugin extends Plugin {
     if (!leaf) {
       // Obsidian 剛啟動、版面還沒排好時沒有分頁群組可以開新分頁，先等它排好
       if (!this.app.workspace.layoutReady) await new Promise<void>((r) => this.app.workspace.onLayoutReady(r));
-      leaf = this.app.workspace.getLeaf("tab");
+      // 版面正在重排（例如剛關掉最後一個分頁）時偶爾找不到分頁群組，稍等再試
+      for (let i = 0; ; i++) {
+        try { leaf = this.app.workspace.getLeaf("tab"); break; } catch (e) {
+          if (i >= 10) throw e;
+          await new Promise((r) => window.setTimeout(r, 100));
+        }
+      }
       await leaf.setViewState({ type: VIEW_TYPE, active: true });
     }
     await this.app.workspace.revealLeaf(leaf);
