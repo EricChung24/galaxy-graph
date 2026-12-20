@@ -53,7 +53,7 @@ export class GalaxyView extends ItemView {
     root.addClass("gg-root");
     if (prefersReducedMotion()) root.addClass("gg-reduced");
     root.toggleClass("gg-plain", !this.plugin.settings.handwriting);
-    root.toggleClass("gg-paper", this.plugin.settings.paperPanels);
+    this.applyLook();
     this.stage = root.createDiv({ cls: "gg-stage" });
     this.buildToolbar(root);
     // 點星空時把展開的「更多」收起來
@@ -69,7 +69,7 @@ export class GalaxyView extends ItemView {
     const s = this.plugin.settings;
     this.renderer = new GalaxyRenderer(this.stage, {
       rotate: s.rotate, twinkle: s.twinkle, linkMode: s.linkMode, labels: s.labels, speed: s.speed,
-      comets: s.comets, recentDays: s.recentDays,
+      comets: s.comets, recentDays: s.recentDays, theme: s.look === "dark" ? "night" : "paper",
     }, {
       onTimeline: (at, born, done) => this.showTimeline(at, born, done),
       onMeasure: () => this.measureInsets(),
@@ -260,7 +260,7 @@ export class GalaxyView extends ItemView {
   pickComet() {
     const list = this.shown ? orphanNotes(this.shown) : [];
     if (!list.length) { new Notice("沒有流浪筆記：每篇筆記都有連結了"); return; }
-    new CometPicker(this.app, list, (n) => this.renderer?.focusPath(n.path)).open();
+    new CometPicker(this.app, list, (n) => this.renderer?.focusPath(n.path), this.plugin.settings.look === "dark").open();
   }
 
   replay() {
@@ -462,20 +462,28 @@ export class GalaxyView extends ItemView {
     await leaf.openFile(f);
   }
 
+  /** 外觀：類紙或深色，面板、圖表跟著換（畫布由 renderer 的 theme 處理） */
+  private applyLook() {
+    const dark = this.plugin.settings.look === "dark";
+    this.contentEl.toggleClass("gg-paper", !dark);
+    this.contentEl.toggleClass("gg-dark", dark);
+  }
+
   applySettings() {
     const s = this.plugin.settings;
     this.contentEl.toggleClass("gg-plain", !s.handwriting);
-    this.contentEl.toggleClass("gg-paper", s.paperPanels);
-    this.renderer?.setOptions({ twinkle: s.twinkle, labels: s.labels, speed: s.speed, comets: s.comets, recentDays: s.recentDays });
+    this.applyLook();
+    this.renderer?.setOptions({ twinkle: s.twinkle, labels: s.labels, speed: s.speed, comets: s.comets, recentDays: s.recentDays, theme: s.look === "dark" ? "night" : "paper" });
     this.rebuild({ intro: false });
   }
 }
 
 /** 流浪筆記：還沒有連結的筆記（在星空裡畫成彗星），選一則就飛過去 */
 class CometPicker extends FuzzySuggestModal<GNode> {
-  constructor(app: App, private list: GNode[], private onPick: (n: GNode) => void) {
+  constructor(app: App, private list: GNode[], private onPick: (n: GNode) => void, dark = false) {
     super(app);
     this.modalEl.addClass("gg-wander");
+    if (dark) this.modalEl.addClass("gg-dark");
     const head = createDiv({ cls: "gg-w-head" });
     head.createDiv({ cls: "gg-w-kicker", text: "WANDERING NOTES / 流浪筆記" });
     const h = head.createDiv({ cls: "gg-w-title" });

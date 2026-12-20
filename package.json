@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "node esbuild.config.mjs",
     "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production && node esbuild.demo.mjs",
-    "test": "node --test --experimental-strip-types --no-warnings tests/graph.test.ts tests/layout.test.ts tests/camera.test.ts"
+    "test": "node --test --experimental-strip-types --no-warnings tests/*.test.ts"
   },
   "author": "page-369",
   "license": "UNLICENSED",

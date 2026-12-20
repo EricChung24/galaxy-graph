@@ -2,6 +2,9 @@ import type { GroupBy } from "./graph.ts";
 import type { StyleChoice } from "./layout.ts";
 import type { LinkMode } from "./render.ts";
 
+export type Look = "paper" | "dark";
+export const LOOK_LABELS: Record<Look, string> = { paper: "類紙", dark: "深色" };
+
 export interface GalaxySettings {
   groupBy: GroupBy;
   style: StyleChoice;
@@ -20,8 +23,8 @@ export interface GalaxySettings {
   comets: boolean;
   recentDays: number;
   snapshotFolder: string;
-  /** 紙感面板：工具列、資訊卡、圖例和導覽改成米白毛玻璃紙卡（星空畫布維持夜色） */
-  paperPanels: boolean;
+  /** 外觀：類紙（淺色，預設）或深色；面板、星空畫布和圖表一起換 */
+  look: Look;
 }
 
 export const DEFAULT_SETTINGS: GalaxySettings = {
@@ -43,7 +46,7 @@ export const DEFAULT_SETTINGS: GalaxySettings = {
   comets: true,
   recentDays: 7,
   snapshotFolder: "星系截圖",
-  paperPanels: true,
+  look: "paper",
 };
 
 export function isExcluded(path: string, folders: string[]): boolean {

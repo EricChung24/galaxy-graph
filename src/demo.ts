@@ -1,7 +1,7 @@
 // 網頁示範：把外掛的畫布放進任何網頁。window.GalaxyDemo.mount(元素)
 import { buildGraph } from "./graph.ts";
 import { computeLayout, STYLE_LABELS, STYLES, type StyleChoice } from "./layout.ts";
-import { GalaxyRenderer, type LinkMode } from "./render.ts";
+import { GalaxyRenderer, type CanvasTheme, type LinkMode } from "./render.ts";
 import { sampleVault } from "./sample.ts";
 
 import { monthLabel, ago } from "./time.ts";
@@ -28,6 +28,7 @@ export function mount(el: HTMLElement, opts: { font?: string; onFocus?: (title: 
     styles: (["mixed", ...STYLES] as StyleChoice[]).map((k) => ({ key: k, label: STYLE_LABELS[k] })),
     setStyle(s: StyleChoice) { style = s; layout = computeLayout(graph, s); r.setLayout(layout); },
     setLinks(m: LinkMode) { r.setOptions({ linkMode: m }); },
+    setTheme(t: CanvasTheme) { r.setOptions({ theme: t }); },
     setRotate(on: boolean) { r.setOptions({ rotate: on }); },
     rotating() { return r.opts.rotate; },
     search(q: string) { const n = r.setSearch(q); return n; },

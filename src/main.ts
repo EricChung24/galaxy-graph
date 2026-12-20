@@ -1,7 +1,7 @@
 import { Plugin, PluginSettingTab, Setting, requireApiVersion, type App, type SettingDefinitionItem, type SliderComponent, type WorkspaceLeaf } from "obsidian";
 import { setBrandFonts } from "./fonts.ts";
 import { GalaxyView, VIEW_TYPE } from "./view.ts";
-import { DEFAULT_SETTINGS, type GalaxySettings } from "./settings.ts";
+import { DEFAULT_SETTINGS, LOOK_LABELS, type GalaxySettings, type Look } from "./settings.ts";
 import { STYLE_LABELS, STYLES, type StyleChoice } from "./layout.ts";
 import type { GroupBy } from "./graph.ts";
 import type { LinkMode } from "./render.ts";
@@ -113,7 +113,7 @@ class GalaxySettingTab extends PluginSettingTab {
         items: [
           { name: "截圖存放資料夾", desc: "工具列的相機按鈕會把星空存成 PNG 放到這裡。", control: { type: "folder", key: "snapshotFolder" } },
           { name: "星軌", control: { type: "dropdown", key: "linkMode", options: { all: "全部", within: "只看星系內", none: "隱藏" } } },
-          { name: "紙感面板", desc: "工具列、資訊卡、圖例和導覽用米白毛玻璃紙卡，浮在夜空上；星空畫布和圖表維持夜色。關掉就是原本的深色玻璃。", control: { type: "toggle", key: "paperPanels" } },
+          { name: "外觀", desc: "類紙：淺色的紙和墨色的星球。深色：適合晚上看。面板、星空和圖表會一起換。", control: { type: "dropdown", key: "look", options: { ...LOOK_LABELS } } },
           { name: "蘋方字體", desc: "星空、工具列和導覽使用蘋方字體。iPhone、iPad、Mac 直接用內建的蘋方；其他裝置會從 Google Fonts 下載長得很像的思源黑體。關掉就用 Obsidian 原本的字體，也不會連網。", control: { type: "toggle", key: "handwriting" } },
           { name: "顯示名稱", control: { type: "toggle", key: "labels" } },
           { name: "在新分頁開啟筆記", control: { type: "toggle", key: "openInNewTab" } },
@@ -187,8 +187,8 @@ class GalaxySettingTab extends PluginSettingTab {
     new Setting(containerEl).setName("顯示").setHeading();
     new Setting(containerEl).setName("星軌").addDropdown((d) => d.addOptions({ all: "全部", within: "只看星系內", none: "隱藏" })
       .setValue(s.linkMode).onChange((v) => { s.linkMode = v as LinkMode; save(); }));
-    new Setting(containerEl).setName("紙感面板").setDesc("工具列、資訊卡、圖例和導覽用米白毛玻璃紙卡，浮在夜空上；星空畫布和圖表維持夜色。關掉就是原本的深色玻璃。")
-      .addToggle((t) => t.setValue(s.paperPanels).onChange((v) => { s.paperPanels = v; save(); }));
+    new Setting(containerEl).setName("外觀").setDesc("類紙：淺色的紙和墨色的星球。深色：適合晚上看。面板、星空和圖表會一起換。")
+      .addDropdown((d) => d.addOptions({ ...LOOK_LABELS }).setValue(s.look).onChange((v) => { s.look = v as Look; save(); }));
     new Setting(containerEl).setName("蘋方字體").setDesc("星空、工具列和導覽使用蘋方字體。iPhone、iPad、Mac 直接用內建的蘋方；其他裝置會從 Google Fonts 下載長得很像的思源黑體。關掉就用 Obsidian 原本的字體，也不會連網。")
       .addToggle((t) => t.setValue(s.handwriting).onChange((v) => { s.handwriting = v; setBrandFonts(v); save(); }));
     new Setting(containerEl).setName("顯示名稱").addToggle((t) => t.setValue(s.labels).onChange((v) => { s.labels = v; save(); }));

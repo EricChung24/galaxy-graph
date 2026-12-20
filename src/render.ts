@@ -8,6 +8,79 @@ import {
 } from "./camera.ts";
 
 export type LinkMode = "all" | "within" | "none";
+export type CanvasTheme = "paper" | "night";
+
+/** 畫布配色：紙（淺底、墨色、柔和的顏色）和夜（深底、會發光）兩套 */
+interface Palette {
+  paper: boolean;
+  add: GlobalCompositeOperation;      // 發光效果的疊法：夜用 lighter，紙用一般疊法
+  dot: (hue: number) => string;       // 很小的星球
+  dust: (hue: number) => string;      // 星塵
+  link: (hue: number, a: number) => string;
+  cross: (a: number) => string;
+  hot: (a: number) => string;
+  flow: (a: number) => string;
+  comet: (a: number) => [string, string];
+  recent: (a: number) => [string, string];
+  ring: (hue: number) => string;
+  burst: (hue: number, a: number) => string;
+  match: (a: number) => string;
+  focus: (a: number) => string;
+  hover: (hue: number, a: number) => string;
+  textShadow: string;
+  galName: (hue: number) => string;
+  galSub: string;
+  nodeName: string;
+  tipBg: string; tipLine: (hue: number) => string; tipTitle: string; tipMeta: string; tipHint: string;
+  mark: string;
+}
+
+const PALETTES: Record<CanvasTheme, Palette> = {
+  night: {
+    paper: false, add: "lighter",
+    dot: (h) => `hsl(${h},75%,78%)`,
+    dust: (h) => `hsl(${h + 15},85%,80%)`,
+    link: (h, a) => `hsla(${h},80%,72%,${a})`,
+    cross: (a) => `rgba(190,205,255,${a})`,
+    hot: (a) => `rgba(255,255,255,${a})`,
+    flow: (a) => `rgba(255,230,160,${a})`,
+    comet: (a) => [`rgba(170,230,255,${0.55 * a})`, "rgba(120,180,255,0)"],
+    recent: (a) => [`rgba(255,190,110,${a})`, "rgba(255,150,80,0)"],
+    ring: (h) => `hsla(${h + 30},60%,82%,0.8)`,
+    burst: (h, a) => `hsla(${h},90%,84%,${a})`,
+    match: (a) => `rgba(255,214,102,${a})`,
+    focus: (a) => `rgba(255,255,255,${a})`,
+    hover: (h, a) => `hsla(${h},90%,84%,${a})`,
+    textShadow: "rgba(4,6,20,0.75)",
+    galName: (h) => `hsl(${h},90%,84%)`,
+    galSub: "rgba(220,226,255,0.78)",
+    nodeName: "#eef1ff",
+    tipBg: "rgba(10,12,28,0.86)", tipLine: (h) => `hsla(${h},80%,70%,0.6)`, tipTitle: "#ffffff", tipMeta: "rgba(210,218,255,0.8)", tipHint: "rgba(255,214,102,0.9)",
+    mark: "rgba(230,235,255,.75)",
+  },
+  paper: {
+    paper: true, add: "source-over",
+    dot: (h) => `hsl(${h},42%,52%)`,
+    dust: (h) => `hsl(${h},30%,62%)`,
+    link: (h, a) => `hsla(${h},35%,42%,${a * 0.9})`,
+    cross: (a) => `rgba(29,29,31,${a * 0.9})`,
+    hot: (a) => `rgba(29,29,31,${a * 0.85})`,
+    flow: (a) => `rgba(255,255,255,${a})`,
+    comet: (a) => [`rgba(29,29,31,${0.32 * a})`, "rgba(29,29,31,0)"],
+    recent: (a) => [`rgba(255,149,0,${a * 0.3})`, "rgba(255,149,0,0)"],
+    ring: (h) => `hsla(${h},30%,40%,0.55)`,
+    burst: (h, a) => `hsla(${h},45%,45%,${a})`,
+    match: (a) => `rgba(255,149,0,${a})`,
+    focus: (a) => `rgba(29,29,31,${a})`,
+    hover: (h, a) => `hsla(${h},40%,40%,${a})`,
+    textShadow: "rgba(255,255,255,0.9)",
+    galName: () => "#1d1d1f",
+    galSub: "rgba(60,60,67,0.6)",
+    nodeName: "#1d1d1f",
+    tipBg: "rgba(255,255,255,0.96)", tipLine: () => "rgba(0,0,0,0.08)", tipTitle: "#1d1d1f", tipMeta: "rgba(60,60,67,0.7)", tipHint: "#1d1d1f",
+    mark: "rgba(29,29,31,.45)",
+  },
+};
 
 export interface RenderOptions {
   rotate: boolean;      // 星球公轉
@@ -19,6 +92,7 @@ export interface RenderOptions {
   wheelNeedsFocus: boolean; // 嵌在網頁裡時：先點一下畫布，滾輪才會縮放（不搶網頁捲動）
   comets: boolean;      // 沒有連結的筆記畫成彗星
   recentDays: number;   // 幾天內修改過的星球會發光（0 = 不發光）
+  theme: CanvasTheme;   // 畫布底色：紙或夜
 }
 
 export interface RenderCallbacks {
@@ -100,7 +174,7 @@ export class GalaxyRenderer {
     const reduced = opts.reducedMotion ?? prefersReducedMotion(host.ownerDocument.defaultView ?? window);
     this.opts = {
       rotate: !reduced, twinkle: !reduced, linkMode: "all", labels: true, speed: 1, reducedMotion: reduced, wheelNeedsFocus: false,
-      comets: true, recentDays: 7, ...opts,
+      comets: true, recentDays: 7, theme: "paper", ...opts,
     };
     this.canvas = host.ownerDocument.createElement("canvas");
     this.canvas.className = "gg-canvas";
@@ -175,8 +249,12 @@ export class GalaxyRenderer {
     this.kick();
   }
 
+  private get pal(): Palette { return PALETTES[this.opts.theme] ?? PALETTES.paper; }
+
   setOptions(o: Partial<RenderOptions>): void {
+    const themed = o.theme !== undefined && o.theme !== this.opts.theme;
     Object.assign(this.opts, o);
+    if (themed) { this.bg = null; this.sprites.clear(); this.glows.clear(); }
     if (o.recentDays !== undefined && this.graph) this.recent = new Set(recentIds(this.graph, Date.now(), o.recentDays));
     this.kick();
   }
@@ -215,7 +293,7 @@ export class GalaxyRenderer {
     const d = this.dpr;
     x.font = `${15 * d}px ${this.font}`;
     x.textAlign = "right"; x.textBaseline = "bottom";
-    x.fillStyle = "rgba(230,235,255,.75)";
+    x.fillStyle = this.pal.mark;
     const day = new Date().toLocaleDateString("zh-TW");
     x.fillText(`Galaxy Graph · page-369 · ${day}`, c.width - 14 * d, c.height - 12 * d);
     return new Promise((res) => c.toBlob((b) => res(b), "image/png"));
@@ -533,7 +611,7 @@ export class GalaxyRenderer {
     ctx.globalAlpha = 1;
     this.drawBackground();
     this.drawStars(t);
-    for (const m of this.meteors) {
+    if (!this.pal.paper) for (const m of this.meteors) {
       const a = Math.sin((m.life / m.max) * Math.PI);
       const g = ctx.createLinearGradient(m.x, m.y, m.x - m.vx * 0.12, m.y - m.vy * 0.12);
       g.addColorStop(0, `rgba(255,255,255,${0.9 * a})`);
@@ -553,13 +631,14 @@ export class GalaxyRenderer {
     }
 
     // 星系光暈
-    ctx.globalCompositeOperation = "lighter";
+    const P = this.pal;
+    ctx.globalCompositeOperation = P.add;
     L.galaxies.forEach((gal, gi) => {
       const [sx, sy] = worldToScreen(cam, w, h, gal.x, gal.y);
       const r = gal.R * k * 1.35;
       if (sx + r < 0 || sx - r > w || sy + r < 0 || sy - r > h) return;
       const intro = this.intro ? clamp01((t - this.intro.start) / 900) : 1;
-      ctx.globalAlpha = 0.55 * intro * (1 - this.hl * 0.45);
+      ctx.globalAlpha = (P.paper ? 0.9 : 0.55) * intro * (1 - this.hl * 0.45);
       ctx.drawImage(this.glow(gi, gal.hue, gal.style), sx - r, sy - r, r * 2, r * 2);
     });
     ctx.globalAlpha = 1;
@@ -591,7 +670,7 @@ export class GalaxyRenderer {
       if (r < (heavy ? 2.6 : 1.8)) {
         const tw = this.opts.twinkle && !this.opts.reducedMotion ? 0.75 + 0.25 * Math.sin(t / 420 + i * 1.7) : 1;
         ctx.globalAlpha = a * tw;
-        ctx.fillStyle = `hsl(${hue},75%,78%)`;
+        ctx.fillStyle = P.dot(hue);
         ctx.fillRect(sx - r, sy - r, r * 2, r * 2);
         continue;
       }
@@ -610,15 +689,15 @@ export class GalaxyRenderer {
     // 搜尋結果、焦點的脈衝光圈
     const pulse = this.opts.reducedMotion ? 0.5 : (Math.sin(t / 420) + 1) / 2;
     ctx.lineWidth = 1.5;
-    for (const m of this.matches) this.halo(m, `rgba(255,214,102,${0.5 + 0.4 * pulse})`, 6 + pulse * 5);
-    if (this.focus >= 0) this.halo(this.focus, `rgba(255,255,255,${0.45 + 0.3 * pulse})`, 7 + pulse * 4);
+    for (const m of this.matches) this.halo(m, P.match(0.5 + 0.4 * pulse), 6 + pulse * 5);
+    if (this.focus >= 0) this.halo(this.focus, P.focus(0.45 + 0.3 * pulse), 7 + pulse * 4);
     this.drawBursts(t, L, g);
     // 滑到星球上：細光圈在 0.2 秒內淡入、從外往內收
     if (this.hover >= 0 && this.hover !== this.focus) {
       if (this.hoverFx.i !== this.hover) this.hoverFx = { i: this.hover, t0: t };
       const q = this.opts.reducedMotion ? 1 : easeOutCubic(clamp01((t - this.hoverFx.t0) / 280));
       const hue = L.galaxies[g.nodes[this.hover].group]?.hue ?? 210;
-      this.halo(this.hover, `hsla(${hue},90%,84%,${0.6 * q})`, 5 + (1 - q) * 7);
+      this.halo(this.hover, P.hover(hue, 0.6 * q), 5 + (1 - q) * 7);
     } else this.hoverFx.i = -1;
 
     if (this.opts.labels) this.drawLabels(g, L, focusSet);
@@ -634,13 +713,13 @@ export class GalaxyRenderer {
     const tw = this.opts.twinkle && !this.opts.reducedMotion;
     const s0 = Math.max(0.9, Math.min(2.6, 1.3 * Math.sqrt(k)));
     for (let grp = 0; grp < 3; grp++) {
-      ctx.globalAlpha = base * (tw ? 0.55 + 0.3 * Math.sin(t / 700 + grp * 2.1) : 0.7);
+      ctx.globalAlpha = base * (this.pal.paper ? 0.55 : 1) * (tw ? 0.55 + 0.3 * Math.sin(t / 700 + grp * 2.1) : 0.7);
       let lastHue = -1;
       for (let i = grp * every; i < L.dust.length; i += 3 * every) {
         const x = (this.dpos[2 * i] - cam.x) * k + w / 2, y = (this.dpos[2 * i + 1] - cam.y) * k + h / 2;
         if (x < -4 || x > w + 4 || y < -4 || y > h + 4) continue;
         const hue = L.galaxies[L.dustGalaxy[i]].hue;
-        if (hue !== lastHue) { ctx.fillStyle = `hsl(${hue + 15},85%,80%)`; lastHue = hue; }
+        if (hue !== lastHue) { ctx.fillStyle = this.pal.dust(hue); lastHue = hue; }
         const s = s0 * L.dust[i].size;
         ctx.fillRect(x - s / 2, y - s / 2, s, s);
       }
@@ -689,26 +768,27 @@ export class GalaxyRenderer {
       ctx.lineTo(this.spos[2 * b], this.spos[2 * b + 1]);
     };
     const intro = this.intro ? clamp01((t - this.intro.start - 500) / 900) : 1;
+    const P = this.pal;
     byGal.forEach((list, gi) => {
       if (!list.length) return;
-      ctx.strokeStyle = `hsla(${L.galaxies[gi].hue},80%,72%,${(busy ? 0.14 : 0.22) * dim * intro})`;
+      ctx.strokeStyle = P.link(L.galaxies[gi].hue, (busy ? 0.14 : 0.22) * dim * intro);
       ctx.beginPath(); list.forEach(seg); ctx.stroke();
     });
     // 很忙的大圖：跨星系的星軌只是淡淡一層霧，太慢時先省掉
     if (cross.length && !(busy && this.cost > 22 && !hot)) {
-      ctx.strokeStyle = `rgba(190,205,255,${0.065 * dim * intro})`;
+      ctx.strokeStyle = P.cross(0.065 * dim * intro);
       ctx.beginPath(); cross.forEach(seg); ctx.stroke();
     }
     if (hotLinks.length) {
       // 焦點星球的星軌：亮起來，光點沿線流動
-      ctx.globalCompositeOperation = "lighter";
-      ctx.strokeStyle = `rgba(255,255,255,${0.75 * this.hl})`;
+      ctx.globalCompositeOperation = P.add;
+      ctx.strokeStyle = P.hot(0.75 * this.hl);
       ctx.lineWidth = lw * 1.6;
       ctx.beginPath(); hotLinks.forEach(seg); ctx.stroke();
       if (!this.opts.reducedMotion) {
         ctx.setLineDash([3, 14]);
         ctx.lineDashOffset = -t / 30;
-        ctx.strokeStyle = `rgba(255,230,160,${0.9 * this.hl})`;
+        ctx.strokeStyle = P.flow(0.9 * this.hl);
         ctx.lineWidth = lw * 2.6;
         ctx.beginPath(); hotLinks.forEach(seg); ctx.stroke();
         ctx.setLineDash([]);
@@ -719,7 +799,8 @@ export class GalaxyRenderer {
 
   private drawComets(g: Graph, L: Layout, t: number): void {
     const { ctx, w, h } = this;
-    ctx.globalCompositeOperation = "lighter";
+    const P = this.pal;
+    ctx.globalCompositeOperation = P.add;
     for (let i = 0; i < g.nodes.length; i++) {
       if (g.nodes[i].degree !== 0) continue;
       const sx = this.spos[2 * i], sy = this.spos[2 * i + 1];
@@ -737,8 +818,9 @@ export class GalaxyRenderer {
       const len = (r * 7 + 14) * (1 + wob);
       const ex = sx + (dx - dy * wob) * len, ey = sy + (dy + dx * wob) * len;
       const gr = ctx.createLinearGradient(sx, sy, ex, ey);
-      gr.addColorStop(0, `rgba(170,230,255,${0.55 * a})`);
-      gr.addColorStop(1, "rgba(120,180,255,0)");
+      const [c0, c1] = P.comet(a);
+      gr.addColorStop(0, c0);
+      gr.addColorStop(1, c1);
       ctx.strokeStyle = gr;
       ctx.lineCap = "round";
       ctx.lineWidth = Math.max(1.5, r * 1.3);
@@ -753,7 +835,8 @@ export class GalaxyRenderer {
   private drawRecent(t: number): void {
     const { ctx, w, h } = this;
     const still = this.opts.reducedMotion || !(this.opts.rotate || this.opts.twinkle);
-    ctx.globalCompositeOperation = "lighter";
+    const P = this.pal;
+    ctx.globalCompositeOperation = P.add;
     for (const i of this.recent) {
       const sx = this.spos[2 * i], sy = this.spos[2 * i + 1];
       if (Number.isNaN(sx) || sx < -40 || sx > w + 40 || sy < -40 || sy > h + 40) continue;
@@ -762,8 +845,9 @@ export class GalaxyRenderer {
       const p = still ? 0.6 : (Math.sin(t / 520 + i * 0.9) + 1) / 2;
       const r = this.srad[i] * (1.9 + 0.7 * p) + 3;
       const gr = ctx.createRadialGradient(sx, sy, this.srad[i] * 0.6, sx, sy, r);
-      gr.addColorStop(0, `rgba(255,190,110,${(0.35 + 0.3 * p) * a})`);
-      gr.addColorStop(1, "rgba(255,150,80,0)");
+      const [r0, r1] = P.recent((0.35 + 0.3 * p) * a);
+      gr.addColorStop(0, r0);
+      gr.addColorStop(1, r1);
       ctx.fillStyle = gr;
       ctx.globalAlpha = 1;
       ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill();
@@ -778,7 +862,7 @@ export class GalaxyRenderer {
     ctx.translate(sx, sy);
     ctx.rotate(-0.4 + ((i * 0.53) % 0.8));
     ctx.globalAlpha = a * 0.7;
-    ctx.strokeStyle = `hsla(${hue + 30},60%,82%,0.8)`;
+    ctx.strokeStyle = this.pal.ring(hue);
     ctx.lineWidth = Math.max(1, r * 0.18);
     ctx.beginPath();
     ctx.ellipse(0, 0, r * 1.85, r * 1.85 * tilt, 0, Math.PI * 0.05, Math.PI * 0.95, true);
@@ -802,7 +886,7 @@ export class GalaxyRenderer {
         const e = easeOutCubic(p);
         const fade = (1 - p) * (1 - p);
         ctx.lineWidth = 1.4 * (1 - e) + 0.4;
-        ctx.strokeStyle = `hsla(${hue},90%,84%,${strength * fade})`;
+        ctx.strokeStyle = this.pal.burst(hue, strength * fade);
         ctx.beginPath();
         ctx.arc(sx, sy, r0 + e * 36, 0, Math.PI * 2);
         ctx.stroke();
@@ -833,9 +917,11 @@ export class GalaxyRenderer {
         if (x0 < boxes[j + 2] && x1 > boxes[j] && y0 < boxes[j + 3] && y1 > boxes[j + 1]) return true;
       return false;
     };
+    const P = this.pal;
     const shadowText = (text: string, x: number, y: number, fill: string) => {
-      ctx.fillStyle = "rgba(4,6,20,0.75)";
-      ctx.fillText(text, x + 1, y + 1);
+      ctx.fillStyle = P.textShadow;
+      if (P.paper) { ctx.lineWidth = 3; ctx.strokeStyle = P.textShadow; ctx.lineJoin = "round"; ctx.strokeText(text, x, y); }
+      else ctx.fillText(text, x + 1, y + 1);
       ctx.fillStyle = fill;
       ctx.fillText(text, x, y);
     };
@@ -858,10 +944,10 @@ export class GalaxyRenderer {
       if (y < -40 || y > h + 10 || sx < -tw || sx > w + tw) return;
       boxes.push(sx - tw / 2 - 4, y - 2, sx + tw / 2 + 4, y + size + 17);
       ctx.globalAlpha = a;
-      shadowText(name, sx, y, `hsl(${gal.hue},90%,84%)`);
+      shadowText(name, sx, y, P.galName(gal.hue));
       ctx.font = `400 11px ${this.font}`;
       ctx.globalAlpha = a * 0.85;
-      shadowText(sub, sx, y + size + 3, "rgba(220,226,255,0.78)");
+      shadowText(sub, sx, y + size + 3, P.galSub);
     });
     // 星球名：放大到夠大、或被高亮時才出現；重要的（被選、被搜到）先畫
     ctx.font = `500 12px ${this.font}`;
@@ -890,7 +976,7 @@ export class GalaxyRenderer {
       if (hits(sx - tw / 2, y, sx + tw / 2, y + 14)) continue;
       boxes.push(sx - tw / 2 - 3, y - 1, sx + tw / 2 + 3, y + 15);
       ctx.globalAlpha = this.alpha[i] * (hot && !hot.has(i) ? 0.3 : clamp01((r - 5) / 6) * 0.5 + 0.5);
-      shadowText(text, sx, y, "#eef1ff");
+      shadowText(text, sx, y, P.nodeName);
       drawn++;
     }
     ctx.globalAlpha = 1;
@@ -914,20 +1000,22 @@ export class GalaxyRenderer {
     if (x + bw > this.w - 6) x = sx - this.srad[i] - 12 - bw;
     y = Math.max(6, Math.min(this.h - bh - 6, y));
     ctx.globalAlpha = Math.min(1, this.hl * 1.4);
-    ctx.fillStyle = "rgba(10,12,28,0.86)";
-    ctx.strokeStyle = `hsla(${this.layout!.galaxies[n.group]?.hue ?? 210},80%,70%,0.6)`;
+    const P = this.pal;
+    ctx.fillStyle = P.tipBg;
+    ctx.strokeStyle = P.tipLine(this.layout!.galaxies[n.group]?.hue ?? 210);
     ctx.lineWidth = 1;
     ctx.beginPath();
-    roundRect(ctx, x, y, bw, bh, 8);
-    ctx.fill(); ctx.stroke();
+    roundRect(ctx, x, y, bw, bh, P.paper ? 12 : 8);
+    if (P.paper) { ctx.save(); ctx.shadowColor = "rgba(0,0,0,0.12)"; ctx.shadowBlur = 18; ctx.shadowOffsetY = 4; ctx.fill(); ctx.restore(); } else ctx.fill();
+    ctx.stroke();
     ctx.textAlign = "left"; ctx.textBaseline = "top";
     ctx.font = `600 13px ${this.font}`;
-    ctx.fillStyle = "#ffffff";
+    ctx.fillStyle = P.tipTitle;
     ctx.fillText(lines[0], x + 11, y + 9);
     ctx.font = `400 11.5px ${this.font}`;
-    ctx.fillStyle = "rgba(210,218,255,0.8)";
+    ctx.fillStyle = P.tipMeta;
     ctx.fillText(lines[1], x + 11, y + 28);
-    ctx.fillStyle = "rgba(255,214,102,0.9)";
+    ctx.fillStyle = P.tipHint;
     ctx.fillText(lines[2], x + 11, y + 44);
     ctx.globalAlpha = 1;
   }
@@ -942,30 +1030,23 @@ export class GalaxyRenderer {
       const x = c.getContext("2d")!;
       x.scale(d, d);
       const cw = w, ch = h;
+      if (this.pal.paper) {
+        // 紙：近白的底，加一層極淡的點格，像筆記本內頁
+        x.fillStyle = "#fbfbfd";
+        x.fillRect(0, 0, cw, ch);
+        x.fillStyle = "rgba(0,0,0,0.07)";
+        for (let gy = 12; gy < ch; gy += 24) for (let gx = 12; gx < cw; gx += 24) x.fillRect(gx, gy, 1, 1);
+        this.bg = c;
+        ctx.drawImage(this.bg, 0, 0, w, h);
+        return;
+      }
       const g = x.createRadialGradient(cw * 0.5, ch * 0.42, 0, cw * 0.5, ch * 0.5, Math.max(cw, ch) * 0.75);
-      g.addColorStop(0, "#172a5e");
-      g.addColorStop(0.55, "#0b1636");
-      g.addColorStop(1, "#050a1c");
+      // 夜：沉穩的深灰黑，不加花紋
+      g.addColorStop(0, "#2a2a2e");
+      g.addColorStop(0.6, "#1c1c1e");
+      g.addColorStop(1, "#111113");
       x.fillStyle = g;
       x.fillRect(0, 0, cw, ch);
-      // 藍曬星圖：淡淡的同心圓和經線，像一張星圖底紙
-      const cx = cw * 0.5, cy = ch * 0.5, far = Math.hypot(cx, cy);
-      x.lineWidth = 0.6;
-      x.strokeStyle = "rgba(170, 195, 255, 0.13)";
-      x.setLineDash([2, 6]);
-      for (let r = 140; r < far; r += 140) { x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.stroke(); }
-      x.setLineDash([]);
-      x.strokeStyle = "rgba(170, 195, 255, 0.07)";
-      for (let i = 0; i < 12; i++) {
-        const a = (i / 12) * Math.PI * 2;
-        x.beginPath(); x.moveTo(cx + Math.cos(a) * 140, cy + Math.sin(a) * 140); x.lineTo(cx + Math.cos(a) * far, cy + Math.sin(a) * far); x.stroke();
-      }
-      // 一條淡淡的黃銅虛線弧，page-369 的招牌（像星圖上的黃道）
-      x.setLineDash([5, 6]);
-      x.lineWidth = 1;
-      x.strokeStyle = "rgba(226, 162, 58, 0.2)";
-      x.beginPath(); x.ellipse(cx, cy + ch * 0.08, far * 0.95, ch * 0.34, -0.16, Math.PI * 0.92, Math.PI * 2.08); x.stroke();
-      x.setLineDash([]);
       this.bg = c;
     }
     ctx.drawImage(this.bg, 0, 0, w, h);
@@ -988,6 +1069,7 @@ export class GalaxyRenderer {
     const { ctx, w, h } = this;
     const factors = [0.012, 0.035, 0.07];
     const bright = [0.95, 0.7, 0.45];
+    if (this.pal.paper) return;
     const tw = this.opts.twinkle && !this.opts.reducedMotion;
     ctx.fillStyle = "#ffffff";
     this.stars.forEach((layer, li) => {
@@ -1017,6 +1099,19 @@ export class GalaxyRenderer {
     c = this.host.ownerDocument.createElement("canvas");
     c.width = c.height = S * 2;
     const x = c.getContext("2d")!;
+    if (this.pal.paper) {
+      // 紙：實心的圓，柔和的顏色、細白邊，底下一點點陰影
+      x.fillStyle = "rgba(0,0,0,0.10)";
+      x.beginPath(); x.arc(S, S + R * 0.12, R * 1.02, 0, Math.PI * 2); x.fill();
+      const body = x.createRadialGradient(S - R * 0.3, S - R * 0.35, R * 0.1, S, S, R);
+      body.addColorStop(0, `hsl(${hq},55%,72%)`);
+      body.addColorStop(1, `hsl(${hq},45%,50%)`);
+      x.fillStyle = body;
+      x.beginPath(); x.arc(S, S, R, 0, Math.PI * 2); x.fill();
+      x.lineWidth = Math.max(1, R * 0.12); x.strokeStyle = "rgba(255,255,255,0.9)"; x.stroke();
+      this.sprites.set(key, c);
+      return c;
+    }
     // 外層光暈
     const glow = x.createRadialGradient(S, S, R * 0.6, S, S, S);
     glow.addColorStop(0, `hsla(${hq},90%,70%,0.45)`);
@@ -1042,6 +1137,17 @@ export class GalaxyRenderer {
     c.width = c.height = S * 2;
     const x = c.getContext("2d")!;
     const g = x.createRadialGradient(S, S, 0, S, S, S);
+    if (this.pal.paper) {
+      // 紙：星系是一片很淡的色塊，不發光
+      g.addColorStop(0, `hsla(${hue},45%,60%,0.13)`);
+      g.addColorStop(0.6, `hsla(${hue},45%,60%,0.06)`);
+      g.addColorStop(1, `hsla(${hue},45%,60%,0)`);
+      x.fillStyle = g;
+      if (style === "ring" || style === "elliptical") { x.save(); x.translate(S, S); x.scale(1, 0.55); x.translate(-S, -S); x.beginPath(); x.arc(S, S, S, 0, Math.PI * 2); x.fill(); x.restore(); }
+      else x.fillRect(0, 0, S * 2, S * 2);
+      this.glows.set(gi, c);
+      return c;
+    }
     const core = style === "nebula" ? 0.22 : 0.4;
     g.addColorStop(0, `hsla(${hue},90%,75%,${core})`);
     g.addColorStop(0.3, `hsla(${hue + 20},80%,50%,0.16)`);
