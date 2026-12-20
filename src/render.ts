@@ -1034,6 +1034,16 @@ export class GalaxyRenderer {
         // 紙：近白的底，加一層極淡的點格，像筆記本內頁
         x.fillStyle = "#fbfbfd";
         x.fillRect(0, 0, cw, ch);
+        // 幾團很淡的彩色光，浮在上面的玻璃面板才模糊得出顏色
+        const glowAt = (gx: number, gy: number, r: number, rgb: string, a: number) => {
+          const gr = x.createRadialGradient(gx, gy, 0, gx, gy, r);
+          gr.addColorStop(0, `rgba(${rgb},${a})`); gr.addColorStop(1, `rgba(${rgb},0)`);
+          x.fillStyle = gr; x.fillRect(0, 0, cw, ch);
+        };
+        const R = Math.max(cw, ch);
+        glowAt(cw * 0.12, ch * 0.08, R * 0.45, "120,180,255", 0.16);
+        glowAt(cw * 0.92, ch * 0.3, R * 0.4, "255,186,140", 0.14);
+        glowAt(cw * 0.3, ch * 0.98, R * 0.45, "120,230,200", 0.12);
         x.fillStyle = "rgba(0,0,0,0.07)";
         for (let gy = 12; gy < ch; gy += 24) for (let gx = 12; gx < cw; gx += 24) x.fillRect(gx, gy, 1, 1);
         this.bg = c;

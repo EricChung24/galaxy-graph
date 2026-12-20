@@ -5,12 +5,17 @@
   --gg-title: "PingFang TC", "PingFang SC", "Noto Sans TC", var(--font-interface);
   --gg-body: "PingFang TC", "PingFang SC", "Noto Sans TC", var(--font-interface);
   --gg-bg: #FBFBFD;                         /* 畫布外的底 */
-  --gg-glass: rgba(255, 255, 255, 0.78);    /* 毛玻璃面板 */
+  --gg-glass: rgba(255, 255, 255, 0.62);    /* 毛玻璃面板（重） */
+  --gg-glass-2: rgba(255, 255, 255, 0.5);   /* 毛玻璃（中）：圖例、小字 */
+  --gg-glass-1: rgba(255, 255, 255, 0.55);  /* 毛玻璃（輕）：按鈕 */
+  --gg-fx-3: saturate(190%) blur(28px); --gg-fx-2: saturate(170%) blur(16px); --gg-fx-1: saturate(150%) blur(8px);
+  --gg-edge: rgba(255, 255, 255, 0.75);
+  --gg-hi: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(255, 255, 255, 0.3);
   --gg-solid: #FFFFFF;                      /* 不透明面板（手機、圖表） */
   --gg-ink: #1D1D1F; --gg-mute: #6E6E73; --gg-faint: #86868B;
   --gg-line: rgba(0, 0, 0, 0.08); --gg-line-strong: rgba(0, 0, 0, 0.2);
   --gg-fill: rgba(0, 0, 0, 0.05);           /* 分段按鈕的底 */
-  --gg-ctl: #FFFFFF;                        /* 按鈕底色 */
+  --gg-ctl: rgba(255, 255, 255, 0.62);      /* 按鈕底色（輕玻璃） */
   --gg-strong: #1D1D1F; --gg-on-strong: #FFFFFF; --gg-strong-hover: #3A3A3C;
   --gg-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 16px 40px -18px rgba(0, 0, 0, 0.22);
   --gg-scrim: rgba(250, 250, 252, 0.55);
@@ -22,7 +27,11 @@
 }
 .gg-root.gg-dark, .gg-wander.gg-dark {
   --gg-bg: #111113;
-  --gg-glass: rgba(44, 44, 46, 0.72);
+  --gg-glass: rgba(44, 44, 46, 0.58);
+  --gg-glass-2: rgba(44, 44, 46, 0.46);
+  --gg-glass-1: rgba(255, 255, 255, 0.08);
+  --gg-edge: rgba(255, 255, 255, 0.12);
+  --gg-hi: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(255, 255, 255, 0.03);
   --gg-solid: #1C1C1E;
   --gg-ink: #F5F5F7; --gg-mute: #A1A1A6; --gg-faint: #8E8E93;
   --gg-line: rgba(255, 255, 255, 0.1); --gg-line-strong: rgba(255, 255, 255, 0.3);
@@ -52,14 +61,30 @@
 .gg-canvas.is-hovering { cursor: pointer; }
 .gg-canvas.is-dragging { cursor: grabbing; }
 
-/* 共用：毛玻璃面板 */
-.gg-root :is(.gg-toolbar, .gg-card, .gg-timeline, .gg-banner) {
+/* 共用：毛玻璃面板，分三層強度。重：工具列、資訊卡、時間回放；中：圖例、中央小字；輕：按鈕 */
+.gg-root :is(.gg-toolbar, .gg-card, .gg-timeline) {
   background: var(--gg-glass); color: var(--gg-ink);
-  -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
-  border: 1px solid var(--gg-line); box-shadow: var(--gg-shadow);
+  -webkit-backdrop-filter: var(--gg-fx-3); backdrop-filter: var(--gg-fx-3);
+  border: 1px solid var(--gg-edge); box-shadow: var(--gg-hi), var(--gg-shadow);
 }
+.gg-root .gg-banner {
+  background: var(--gg-glass-2); color: var(--gg-ink);
+  -webkit-backdrop-filter: var(--gg-fx-2); backdrop-filter: var(--gg-fx-2);
+  border: 1px solid var(--gg-edge); box-shadow: var(--gg-hi), var(--gg-shadow);
+}
+/* 玻璃上緣的一道柔光 */
+.gg-root :is(.gg-toolbar, .gg-card, .gg-timeline)::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 46%; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0));
+}
+.gg-root.gg-dark :is(.gg-toolbar, .gg-card, .gg-timeline)::after { background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0)); }
+.gg-toolbar > *, .gg-card > *, .gg-timeline > * { position: relative; z-index: 1; }
+/* 減少透明度、或不支援模糊：全部改成實心 */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .gg-root :is(.gg-toolbar, .gg-card, .gg-timeline, .gg-banner) { background: var(--gg-solid); }
+  .gg-root :is(.gg-toolbar, .gg-card, .gg-timeline, .gg-banner, .gg-legend-row) { background: var(--gg-solid); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .gg-root :is(.gg-toolbar, .gg-card, .gg-timeline, .gg-banner, .gg-legend-row, .gg-chart) { background: var(--gg-solid) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 }
 /* 共用：英文小標 */
 .gg-card-kicker, .gg-legend-kicker, .gg-ch-kicker {
@@ -76,7 +101,7 @@
 .gg-root .gg-toolbar :is(button, select, input) {
   font-family: var(--gg-body); font-size: 14px; height: 32px;
   color: var(--gg-ink); background-color: var(--gg-ctl);
-  border: 1px solid var(--gg-line); border-radius: 999px; box-shadow: none;
+  border: 1px solid var(--gg-edge); border-radius: 999px; box-shadow: var(--gg-hi);
   transition: background-color 0.2s, border-color 0.2s, transform 0.2s;
 }
 @media (hover: hover) { .gg-root .gg-toolbar button:hover { border-color: var(--gg-line-strong); } }
@@ -143,8 +168,8 @@
   --gg-hue: 210;
   display: flex; align-items: center; gap: 8px; height: auto; padding: 5px 12px 5px 9px;
   font-family: var(--gg-body); font-size: 13px; color: var(--gg-ink); text-align: left;
-  background: var(--gg-glass); border: 1px solid var(--gg-line); border-radius: 999px; box-shadow: none;
-  -webkit-backdrop-filter: saturate(180%) blur(16px); backdrop-filter: saturate(180%) blur(16px);
+  background: var(--gg-glass-2); border: 1px solid var(--gg-edge); border-radius: 999px; box-shadow: var(--gg-hi);
+  -webkit-backdrop-filter: var(--gg-fx-2); backdrop-filter: var(--gg-fx-2);
   animation: gg-rise 0.5s cubic-bezier(.22,1,.36,1) both; animation-delay: var(--gg-delay, 0ms);
   transition: border-color 0.2s, transform 0.2s;
 }
@@ -231,7 +256,8 @@ body:not(.is-mobile) .gg-card { bottom: 36px; }
 .gg-tour.is-leaving { animation: gg-fade 0.3s reverse both; }
 .gg-tour-card {
   width: min(380px, calc(100% - 32px)); padding: 22px 24px 20px; border-radius: 26px;
-  background: var(--gg-solid); border: 1px solid var(--gg-line); box-shadow: var(--gg-shadow); color: var(--gg-ink);
+  background: var(--gg-glass); -webkit-backdrop-filter: var(--gg-fx-3); backdrop-filter: var(--gg-fx-3);
+  border: 1px solid var(--gg-edge); box-shadow: var(--gg-hi), var(--gg-shadow); color: var(--gg-ink);
 }
 .gg-tour-card.is-in { animation: gg-pop 0.45s cubic-bezier(.22,1,.36,1) both; }
 .gg-tour-step { font-size: 11px; font-weight: 600; letter-spacing: .14em; color: var(--gg-faint); margin-top: 16px; font-variant-numeric: tabular-nums; }
@@ -286,8 +312,9 @@ body:not(.is-mobile) .gg-card { bottom: 36px; }
 .is-mobile .gg-icon { width: 38px; }
 .is-mobile .gg-root .gg-card-actions button { height: 42px; font-size: 15px; }
 .is-mobile .gg-root .gg-card .gg-card-close { width: 32px; height: 32px; }
-body.is-mobile .gg-root :is(.gg-toolbar, .gg-card, .gg-timeline) { background: var(--gg-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
-body.is-mobile .gg-root .gg-legend-row { background: var(--gg-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* 手機：保留玻璃，但模糊半徑減半、多一點不透明，比較省電也比較好讀 */
+body.is-mobile .gg-root { --gg-fx-3: saturate(180%) blur(16px); --gg-fx-2: saturate(160%) blur(10px); --gg-fx-1: none; }
+body.is-mobile .gg-root:not(.gg-dark) { --gg-glass: rgba(255, 255, 255, 0.74); --gg-glass-2: rgba(255, 255, 255, 0.68); }
 
 /* ══════ 流浪筆記：一張紙卡（大量留白、短句標題、英文小標、01/02 編號、細線分隔） ══════ */
 body .prompt.gg-wander.gg-wander {
@@ -296,8 +323,9 @@ body .prompt.gg-wander.gg-wander {
   --text-normal: var(--gg-ink); --text-muted: var(--gg-mute); --text-faint: var(--gg-faint);
   --interactive-accent: var(--gg-strong); --text-accent: var(--gg-ink);
   width: min(460px, calc(100vw - 24px)); max-height: min(78vh, 680px);
-  padding: 0; border-radius: 28px; border: 1px solid var(--gg-line); color: var(--gg-ink); background: var(--gg-solid);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06), 0 40px 90px -40px rgba(0, 0, 0, 0.45);
+  padding: 0; border-radius: 28px; border: 1px solid var(--gg-edge); color: var(--gg-ink); background: var(--gg-glass);
+  -webkit-backdrop-filter: var(--gg-fx-3); backdrop-filter: var(--gg-fx-3);
+  box-shadow: var(--gg-hi), 0 2px 6px rgba(0, 0, 0, 0.06), 0 40px 90px -40px rgba(0, 0, 0, 0.45);
   font-family: var(--gg-body);
   animation: gg-pop 0.45s cubic-bezier(.22,1,.36,1) both;
 }
@@ -325,18 +353,20 @@ body .prompt.gg-wander .prompt-input { height: 44px; border-radius: 12px; backgr
 .gg-wander .gg-w-go::after { content: " →"; }
 .gg-wander .prompt-instructions { padding: 10px 26px 16px; border-top: 1px solid var(--gg-line); color: var(--gg-faint); font-size: 12px; }
 .gg-wander .prompt-instructions-cmd { color: var(--gg-mute); font-weight: 600; }
-body.is-mobile .prompt.gg-wander.gg-wander { width: calc(100vw - 24px); border-radius: 26px; -webkit-backdrop-filter: none; backdrop-filter: none; }
+body.is-mobile .prompt.gg-wander.gg-wander { width: calc(100vw - 24px); border-radius: 26px; --gg-fx-3: saturate(170%) blur(16px); }
+body.is-mobile .prompt.gg-wander.gg-wander:not(.gg-dark) { --gg-glass: rgba(255, 255, 255, 0.82); }
 .is-mobile .gg-wander .gg-w-go { opacity: 1; transform: none; }
 .is-mobile .gg-wander .prompt-instructions { display: none; }
 @media (prefers-reduced-motion: reduce) { .gg-wander, .gg-wander .gg-w-row, .gg-wander .gg-w-go { animation: none !important; transition: none !important; } }
-body.is-mobile .prompt.gg-wander .prompt-input-container { box-sizing: border-box; width: auto; margin: 8px 0 0; padding: 10px 16px 14px; background: var(--gg-solid); box-shadow: none; border-top: 1px solid var(--gg-line); }
+body.is-mobile .prompt.gg-wander .prompt-input-container { box-sizing: border-box; width: auto; margin: 8px 0 0; padding: 10px 16px 14px; background: transparent; box-shadow: none; border-top: 1px solid var(--gg-line); }
 
 /* ══════ 三種圖表：白紙上的圖。顏色只給最大的三個星系（藍、橘、青），其他是灰色 ══════ */
 .gg-chart {
   position: absolute; z-index: 1; left: 12px; right: 12px; bottom: 12px; top: calc(var(--gg-top, 96px) + 4px);
   display: none; flex-direction: column; gap: 10px; padding: 18px 18px 12px;
-  border-radius: 22px; background: var(--gg-solid);
-  border: 1px solid var(--gg-line); box-shadow: var(--gg-shadow);
+  border-radius: 22px; background: var(--gg-glass);
+  -webkit-backdrop-filter: var(--gg-fx-3); backdrop-filter: var(--gg-fx-3);
+  border: 1px solid var(--gg-edge); box-shadow: var(--gg-hi), var(--gg-shadow);
 }
 .gg-chart.is-on { display: flex; animation: gg-pop 0.35s cubic-bezier(.22,1,.36,1) both; }
 body:not(.is-mobile) .gg-chart { bottom: 30px; }
@@ -398,3 +428,11 @@ body:not(.is-mobile) .gg-chart { bottom: 30px; }
 }
 .gg-reduced .gg-chart.is-on, .gg-reduced .gg-ch-dot, .gg-reduced .gg-ch-link { animation: none; transition: none; }
 .is-mobile .gg-chart { bottom: calc(8px + var(--navbar-height, 0px) + var(--navbar-bottom-offset, 0px)); }
+/* 流浪筆記視窗後面的遮罩：一層淡淡的霧玻璃（暗色主題下視窗才不會變灰） */
+.modal-container:has(.gg-wander:not(.gg-dark)) .modal-bg { background-color: rgba(236, 236, 242, .55) !important; opacity: 1 !important; -webkit-backdrop-filter: saturate(140%) blur(10px); backdrop-filter: saturate(140%) blur(10px); }
+/* 底色要蓋過 Obsidian 主題給分頁的底色（暗色主題下圖表的玻璃才不會變灰） */
+.workspace-leaf-content .view-content.gg-root { background-color: var(--gg-bg); }
+/* 圖表模式：星空先停下來不畫，底下換成同樣的淡彩光，玻璃面板才模糊得出顏色 */
+.workspace-leaf-content .view-content.gg-root.gg-mode-chart:not(.gg-dark) {
+  background-image: radial-gradient(60% 45% at 8% 4%, rgba(120, 180, 255, .2), transparent 70%), radial-gradient(55% 45% at 96% 30%, rgba(255, 186, 140, .18), transparent 70%), radial-gradient(60% 45% at 30% 100%, rgba(120, 230, 200, .16), transparent 70%);
+}
