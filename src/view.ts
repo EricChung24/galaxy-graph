@@ -53,6 +53,7 @@ export class GalaxyView extends ItemView {
     root.addClass("gg-root");
     if (prefersReducedMotion()) root.addClass("gg-reduced");
     root.toggleClass("gg-plain", !this.plugin.settings.handwriting);
+    root.toggleClass("gg-paper", this.plugin.settings.paperPanels);
     this.stage = root.createDiv({ cls: "gg-stage" });
     this.buildToolbar(root);
     // 點星空時把展開的「更多」收起來
@@ -346,6 +347,7 @@ export class GalaxyView extends ItemView {
     const g = this.shown, L = this.layout;
     this.legendEl.empty();
     if (!g || !L) return;
+    this.legendEl.createDiv({ cls: "gg-legend-kicker", text: "GALAXIES / 星系" });
     const list = g.galaxies.slice(0, 12);
     list.forEach((gal, i) => {
       const row = this.legendEl.createEl("button", { cls: "gg-legend-row" });
@@ -370,6 +372,7 @@ export class GalaxyView extends ItemView {
     const close = this.iconButton(this.card, "x", "關閉");
     close.addClass("gg-card-close");
     close.onclick = () => { this.renderer?.clearFocus(); this.chart?.select(null); this.card.removeClass("is-on"); };
+    this.card.createDiv({ cls: "gg-card-kicker", text: "PLANET / 星球" });
     this.card.createDiv({ cls: "gg-card-galaxy", text: g.galaxies[n.group]?.name ?? "" });
     this.card.createDiv({ cls: "gg-card-title", text: n.title });
     const when = n.mtime ? `・${ago(n.mtime, Date.now())}修改` : "";
@@ -462,6 +465,7 @@ export class GalaxyView extends ItemView {
   applySettings() {
     const s = this.plugin.settings;
     this.contentEl.toggleClass("gg-plain", !s.handwriting);
+    this.contentEl.toggleClass("gg-paper", s.paperPanels);
     this.renderer?.setOptions({ twinkle: s.twinkle, labels: s.labels, speed: s.speed, comets: s.comets, recentDays: s.recentDays });
     this.rebuild({ intro: false });
   }

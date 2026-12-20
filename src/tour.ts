@@ -41,7 +41,7 @@ export function showTour(parent: HTMLElement, steps: TourStep[], onDone: () => v
     const art = el("div", `gg-art gg-art-${s.art}`);
     for (let k = 0; k < 6; k++) art.appendChild(el("i", `p${k}`));
     card.appendChild(art);
-    card.appendChild(el("div", "gg-tour-step", `${i + 1} / ${steps.length}`));
+    card.appendChild(el("div", "gg-tour-step", `${String(i + 1).padStart(2, "0")} / ${String(steps.length).padStart(2, "0")}`));
     card.appendChild(el("h3", "gg-tour-title", s.title));
     card.appendChild(el("p", "gg-tour-text", s.text));
     const dots = el("div", "gg-tour-dots");

@@ -20,6 +20,8 @@ export interface GalaxySettings {
   comets: boolean;
   recentDays: number;
   snapshotFolder: string;
+  /** 紙感面板：工具列、資訊卡、圖例和導覽改成米白毛玻璃紙卡（星空畫布維持夜色） */
+  paperPanels: boolean;
 }
 
 export const DEFAULT_SETTINGS: GalaxySettings = {
@@ -41,6 +43,7 @@ export const DEFAULT_SETTINGS: GalaxySettings = {
   comets: true,
   recentDays: 7,
   snapshotFolder: "星系截圖",
+  paperPanels: true,
 };
 
 export function isExcluded(path: string, folders: string[]): boolean {
