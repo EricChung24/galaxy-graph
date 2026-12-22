@@ -436,3 +436,24 @@ body:not(.is-mobile) .gg-chart { bottom: 30px; }
 .workspace-leaf-content .view-content.gg-root.gg-mode-chart:not(.gg-dark) {
   background-image: radial-gradient(60% 45% at 8% 4%, rgba(120, 180, 255, .2), transparent 70%), radial-gradient(55% 45% at 96% 30%, rgba(255, 186, 140, .18), transparent 70%), radial-gradient(60% 45% at 30% 100%, rgba(120, 230, 200, .16), transparent 70%);
 }
+
+/* ══════ 2026-12-22 商品頁風格：藍色主要按鈕、白色分段膠囊、等寬小標、灰色膠囊標籤 ══════ */
+.gg-root, .gg-wander { --gg-blue: #0071E3; --gg-blue-hover: #0077ED; --gg-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; --gg-chip: rgba(0, 0, 0, 0.055); }
+.gg-root.gg-dark, .gg-wander.gg-dark { --gg-blue: #0A84FF; --gg-blue-hover: #409CFF; --gg-chip: rgba(255, 255, 255, 0.1); }
+/* 分段按鈕：灰色軌道上一顆白色膠囊（深色時是淡灰膠囊） */
+.gg-root .gg-toolbar .gg-seg button.is-active {
+  background: var(--gg-solid); border-color: transparent; color: var(--gg-ink);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+.gg-root.gg-dark .gg-toolbar .gg-seg button.is-active { background: rgba(255, 255, 255, 0.16); box-shadow: none; }
+/* 開關型的圖示按鈕亮起時是藍色 */
+.gg-root .gg-toolbar .gg-icon.is-active { background: var(--gg-blue); border-color: var(--gg-blue); color: #FFFFFF; }
+/* 主要按鈕：藍色膠囊 */
+.gg-root :is(.gg-card-actions, .gg-tour-actions) button.mod-cta { background: var(--gg-blue); border-color: var(--gg-blue); color: #FFFFFF; box-shadow: 0 8px 18px -10px rgba(0, 113, 227, 0.7); }
+@media (hover: hover) { .gg-root :is(.gg-card-actions, .gg-tour-actions) button.mod-cta:hover { background: var(--gg-blue-hover); } }
+/* 進度條和導覽點：藍色 */
+.gg-tl-bar > div, .gg-tour-dots span.is-on { background: var(--gg-blue); }
+/* 小標改成等寬字，像產品視窗裡的說明 */
+.gg-card-kicker, .gg-legend-kicker, .gg-ch-kicker, .gg-tour-step { font-family: var(--gg-mono); font-size: 11.5px; font-weight: 500; letter-spacing: 0.04em; }
+/* 圓角統一：大面板 22、按鈕全圓 */
+.gg-card, .gg-timeline, .gg-banner { border-radius: 22px; }
