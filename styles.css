@@ -478,3 +478,8 @@ body:not(.is-mobile) .gg-chart { bottom: 30px; }
 .gg-root .gg-legend-row:nth-child(2) { animation-delay: .04s; } .gg-root .gg-legend-row:nth-child(3) { animation-delay: .08s; } .gg-root .gg-legend-row:nth-child(4) { animation-delay: .12s; } .gg-root .gg-legend-row:nth-child(n+5) { animation-delay: .16s; }
 .gg-root button.mod-cta:active::after { animation: ggShine .5s ease; }
 @media (prefers-reduced-motion: reduce) { .gg-card { transition: opacity .2s; } .gg-wander .gg-w-row, .gg-root .gg-legend-row { animation: none; } }
+
+/* ── 2026-12-23 液態玻璃：果凍按壓 ── */
+.gg-root .gg-toolbar button, .gg-root .gg-card-actions button, .gg-root button.mod-cta, .gg-wander button { transition: transform .5s cubic-bezier(.34, 1.56, .5, 1), background-color .2s, color .2s, box-shadow .2s; }
+.gg-root .gg-toolbar button:active, .gg-root .gg-card-actions button:active, .gg-root button.mod-cta:active, .gg-wander button:active { transform: scale(1.06, .9); transition-duration: .12s; }
+@media (prefers-reduced-motion: reduce) { .gg-root .gg-toolbar button:active, .gg-root .gg-card-actions button:active, .gg-root button.mod-cta:active, .gg-wander button:active { transform: none; } }
