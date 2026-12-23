@@ -483,3 +483,13 @@ body:not(.is-mobile) .gg-chart { bottom: 30px; }
 .gg-root .gg-toolbar button, .gg-root .gg-card-actions button, .gg-root button.mod-cta, .gg-wander button { transition: transform .5s cubic-bezier(.34, 1.56, .5, 1), background-color .2s, color .2s, box-shadow .2s; }
 .gg-root .gg-toolbar button:active, .gg-root .gg-card-actions button:active, .gg-root button.mod-cta:active, .gg-wander button:active { transform: scale(1.06, .9); transition-duration: .12s; }
 @media (prefers-reduced-motion: reduce) { .gg-root .gg-toolbar button:active, .gg-root .gg-card-actions button:active, .gg-root button.mod-cta:active, .gg-wander button:active { transform: none; } }
+
+/* ── 2026-12-23 好按好讀：手機上星系清單改成底部一排可以左右滑，不再蓋住半邊星空 ── */
+@container gg (max-width: 560px) {
+  .gg-legend { left: 8px; right: 8px; flex-direction: row; align-items: center; gap: 6px; max-height: none; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding: 2px; scroll-snap-type: x proximity; }
+  .gg-legend::-webkit-scrollbar { display: none; }
+  .gg-legend-kicker, .gg-legend-more { display: none; }
+  .gg-root .gg-legend-row { flex: none; min-height: 36px; padding: 0 12px 0 10px; font-size: 13px; scroll-snap-align: start; }
+  .gg-legend-n { display: inline; padding-left: 6px; }
+  .gg-root .gg-toolbar button { min-height: 40px; }
+}
