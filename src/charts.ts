@@ -4,7 +4,6 @@ import type { GNode, Graph } from "./graph.ts";
 
 export type ChartKind = "timeline" | "scatter" | "nodes";
 export const CHART_LABELS: Record<ChartKind, string> = { timeline: "時間長軸", scatter: "散點圖", nodes: "連線結點圖" };
-const KICKER: Record<ChartKind, string> = { timeline: "TIMELINE", scatter: "SCATTER", nodes: "NETWORK" };
 
 const SVG = "http://www.w3.org/2000/svg";
 const DAY = 86400000;
@@ -278,7 +277,7 @@ export class ChartPanel {
     this.legend.replaceChildren();
     if (!g || !se) return;
     const title = this.div(this.head, "gg-ch-title");
-    this.div(title, "gg-ch-kicker", `${KICKER[this.kind]} / ${CHART_LABELS[this.kind]}`);
+    this.div(title, "gg-ch-kicker", CHART_LABELS[this.kind]);
     const sub = { timeline: "每一點是一則筆記，依建立時間排在一條長軸上。左右滑動，可以放大縮小。",
       scatter: "越右邊越新，越上面連結越多。點一點看是哪一則筆記。",
       nodes: "每一點是一則筆記，線是筆記之間的連結。拖曳移動，滾輪或兩指縮放。" }[this.kind];

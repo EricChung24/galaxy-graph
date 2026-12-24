@@ -347,7 +347,7 @@ export class GalaxyView extends ItemView {
     const g = this.shown, L = this.layout;
     this.legendEl.empty();
     if (!g || !L) return;
-    this.legendEl.createDiv({ cls: "gg-legend-kicker", text: "GALAXIES / 星系" });
+    this.legendEl.createDiv({ cls: "gg-legend-kicker", text: "星系" });
     const list = g.galaxies.slice(0, 12);
     list.forEach((gal, i) => {
       const row = this.legendEl.createEl("button", { cls: "gg-legend-row" });
@@ -372,7 +372,7 @@ export class GalaxyView extends ItemView {
     const close = this.iconButton(this.card, "x", "關閉");
     close.addClass("gg-card-close");
     close.onclick = () => { this.renderer?.clearFocus(); this.chart?.select(null); this.card.removeClass("is-on"); };
-    this.card.createDiv({ cls: "gg-card-kicker", text: "PLANET / 星球" });
+    this.card.createDiv({ cls: "gg-card-kicker", text: "星球" });
     this.card.createDiv({ cls: "gg-card-galaxy", text: g.galaxies[n.group]?.name ?? "" });
     this.card.createDiv({ cls: "gg-card-title", text: n.title });
     const when = n.mtime ? `・${ago(n.mtime, Date.now())}修改` : "";
@@ -485,7 +485,7 @@ class CometPicker extends FuzzySuggestModal<GNode> {
     this.modalEl.addClass("gg-wander");
     if (dark) this.modalEl.addClass("gg-dark");
     const head = createDiv({ cls: "gg-w-head" });
-    head.createDiv({ cls: "gg-w-kicker", text: "WANDERING NOTES / 流浪筆記" });
+    head.createDiv({ cls: "gg-w-kicker", text: "流浪筆記" });
     const h = head.createDiv({ cls: "gg-w-title" });
     h.appendText("這些筆記，");
     h.createEl("br");
