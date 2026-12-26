@@ -496,7 +496,11 @@ export class ChartPanel {
     const lanes = se.names.length;
     const W = this.lastW, H = this.lastH;
     const labelW = W < 520 ? 0 : 92, axisH = 30, padT = 8;
-    const laneH = Math.max(36, (H - axisH - padT) / lanes);
+    // 窄的時候跑道名字寫在跑道上方，跑道要高一點，點才不會壓到名字或掉到時間軸下面
+    const tagH = labelW ? 0 : 16;
+    const laneH = Math.max(labelW ? 36 : 52, (H - axisH - padT) / lanes);
+    const HH = Math.max(H, padT + lanes * laneH + axisH);
+    const mid = (k: number) => padT + k * laneH + tagH + (laneH - tagH) / 2;
     const times = g.nodes.map((n) => timeOf(n));
     const known = times.filter((t) => t > 0);
     if (!known.length) { this.note.textContent = "這些筆記沒有日期，沒辦法排上時間軸。"; return; }
@@ -516,22 +520,36 @@ export class ChartPanel {
     }
     const sc = this.div(this.plot, "gg-ch-scroll");
     sc.style.left = `${labelW}px`;
-    const s = this.svg(sc, "svg", { width: innerW + 24, height: H, class: "gg-ch-svg" });
+    const s = this.svg(sc, "svg", { width: innerW + 24, height: HH, class: "gg-ch-svg" });
     // 跑道和刻度
     for (let k = 0; k < lanes; k++) {
       const y = padT + k * laneH;
-      this.svg(s, "line", { x1: 0, x2: innerW + 24, y1: y + laneH / 2, y2: y + laneH / 2, class: "gg-ch-lane" });
+      this.svg(s, "line", { x1: 0, x2: innerW + 24, y1: mid(k), y2: mid(k), class: "gg-ch-lane" });
       if (!labelW) { const t = this.svg(s, "text", { x: 6, y: y + 12, class: `gg-ch-lane-tag gg-s${k}` }); t.textContent = se.names[k]; }
     }
     const ticks = monthTicks(min, max, innerW / ((max - min) / DAY));
-    const base = H - axisH;
+    const base = HH - axisH;
     this.svg(s, "line", { x1: 0, x2: innerW + 24, y1: base, y2: base, class: "gg-ch-axis" });
-    for (const tk of ticks) {
-      const tx = x(tk.t);
-      this.svg(s, "line", { x1: tx, x2: tx, y1: padT, y2: base + 4, class: tk.major ? "gg-ch-grid is-major" : "gg-ch-grid" });
-      const t = this.svg(s, "text", { x: tx + 3, y: base + 18, class: tk.major ? "gg-ch-tick is-major" : "gg-ch-tick" });
+    // 刻度字：先算位置，太擠時月份讓位給年份，字不會疊在一起
+    const box = (tk: { t: number; label: string; major: boolean }) => {
+      const tx = x(tk.t), w = tk.label.length * (tk.major ? 9 : 8) + 4;
+      const end = tx > innerW + 24 - w;
+      return { tk, tx, end, a: end ? tx - 3 - w : tx + 3, b: end ? tx - 3 : tx + 3 + w };
+    };
+    const boxes = ticks.map(box);
+    const shown = new Set<number>();
+    [...boxes.keys()].sort((i, j) => Number(boxes[j].tk.major) - Number(boxes[i].tk.major) || i - j).forEach((i) => {
+      const bx = boxes[i];
+      if ([...shown].every((k) => bx.b + 6 < boxes[k].a || bx.a > boxes[k].b + 6)) shown.add(i);
+    });
+    boxes.forEach((bx, i) => {
+      const tk = bx.tk;
+      this.svg(s, "line", { x1: bx.tx, x2: bx.tx, y1: padT, y2: base + 4, class: tk.major ? "gg-ch-grid is-major" : "gg-ch-grid" });
+      if (!shown.has(i)) return;
+      const cls = tk.major ? "gg-ch-tick is-major" : "gg-ch-tick";
+      const t = this.svg(s, "text", bx.end ? { x: bx.tx - 3, y: base + 18, class: cls, "text-anchor": "end" } : { x: bx.tx + 3, y: base + 18, class: cls });
       t.textContent = tk.label;
-    }
+    });
     const today = x(Date.now());
     this.svg(s, "line", { x1: today, x2: today, y1: padT, y2: base, class: "gg-ch-today" });
     const tt = this.svg(s, "text", { x: today - 4, y: padT + 10, class: "gg-ch-today-t", "text-anchor": "end" });
@@ -543,10 +561,10 @@ export class ChartPanel {
       const lane = g.nodes.map((_, i) => i).filter((i) => Math.min(se.slot[i], lanes - 1) === k && times[i] > 0);
       const xs = lane.map((i) => x(times[i]));
       const lv = swarm(xs, gap);
-      const half = Math.max(1, Math.floor((laneH / 2 - r - 2) / gap));
+      const half = Math.max(1, Math.floor(((laneH - tagH) / 2 - r - 2) / gap));
       lane.forEach((i, j) => {
         const level = Math.max(-half, Math.min(half, lv[j]));
-        this.dot(layer, i, xs[j], padT + k * laneH + laneH / 2 + level * gap, r);
+        this.dot(layer, i, xs[j], mid(k) + level * gap, r);
       });
     }
     this.bindPointer(s, (e) => { const b = s.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; });
