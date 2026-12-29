@@ -438,8 +438,8 @@ body:not(.is-mobile) .gg-chart { bottom: 30px; }
 }
 
 /* ══════ 2026-12-22 商品頁風格：藍色主要按鈕、白色分段膠囊、等寬小標、灰色膠囊標籤 ══════ */
-.gg-root, .gg-wander { --gg-blue: #0071E3; --gg-blue-hover: #0077ED; --gg-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; --gg-chip: rgba(0, 0, 0, 0.055); }
-.gg-root.gg-dark, .gg-wander.gg-dark { --gg-blue: #0A84FF; --gg-blue-hover: #409CFF; --gg-chip: rgba(255, 255, 255, 0.1); }
+.gg-root, .gg-wander { --gg-blue: #4A6652; --gg-blue-hover: #3F5A47; --gg-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; --gg-chip: rgba(0, 0, 0, 0.055); }
+.gg-root.gg-dark, .gg-wander.gg-dark { --gg-blue: #557A5F; --gg-blue-hover: #628A6D; --gg-chip: rgba(255, 255, 255, 0.1); }
 /* 分段按鈕：灰色軌道上一顆白色膠囊（深色時是淡灰膠囊） */
 .gg-root .gg-toolbar .gg-seg button.is-active {
   background: var(--gg-solid); border-color: transparent; color: var(--gg-ink);
@@ -449,7 +449,7 @@ body:not(.is-mobile) .gg-chart { bottom: 30px; }
 /* 開關型的圖示按鈕亮起時是藍色 */
 .gg-root .gg-toolbar .gg-icon.is-active { background: var(--gg-blue); border-color: var(--gg-blue); color: #FFFFFF; }
 /* 主要按鈕：藍色膠囊 */
-.gg-root :is(.gg-card-actions, .gg-tour-actions) button.mod-cta { background: var(--gg-blue); border-color: var(--gg-blue); color: #FFFFFF; box-shadow: 0 8px 18px -10px rgba(0, 113, 227, 0.7); }
+.gg-root :is(.gg-card-actions, .gg-tour-actions) button.mod-cta { background: var(--gg-blue); border-color: var(--gg-blue); color: #FFFFFF; box-shadow: 0 8px 18px -10px rgba(58, 86, 66, 0.55); }
 @media (hover: hover) { .gg-root :is(.gg-card-actions, .gg-tour-actions) button.mod-cta:hover { background: var(--gg-blue-hover); } }
 /* 進度條和導覽點：藍色 */
 .gg-tl-bar > div, .gg-tour-dots span.is-on { background: var(--gg-blue); }
