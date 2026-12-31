@@ -100,6 +100,11 @@ page-369 出品的第二款 Obsidian 外掛。
 
 ## 更新紀錄
 
+**2026-12-31 網站頁**
+
+- 加上自己的介紹網站（docs/index.html）：https://ericchung24.github.io/galaxy-graph/
+- 網站裡可以直接試玩，也連得到 page-369 三款外掛的總介紹：https://ericchung24.github.io/inbox-compass/
+
 **2026-12-29 灰綠配色**
 
 - 主要按鈕和選中的圖示改成灰綠色（淺色和深色外觀都換）。
