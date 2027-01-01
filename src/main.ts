@@ -114,7 +114,7 @@ class GalaxySettingTab extends PluginSettingTab {
           { name: "截圖存放資料夾", desc: "工具列的相機按鈕會把星空存成 PNG 放到這裡。", control: { type: "folder", key: "snapshotFolder" } },
           { name: "星軌", control: { type: "dropdown", key: "linkMode", options: { all: "全部", within: "只看星系內", none: "隱藏" } } },
           { name: "外觀", desc: "類紙：淺色的紙和墨色的星球。深色：適合晚上看。面板、星空和圖表會一起換。", control: { type: "dropdown", key: "look", options: { ...LOOK_LABELS } } },
-          { name: "蘋方字體", desc: "星空、工具列和導覽使用蘋方字體。iPhone、iPad、Mac 直接用內建的蘋方；其他裝置會從 Google Fonts 下載長得很像的思源黑體。關掉就用 Obsidian 原本的字體，也不會連網。", control: { type: "toggle", key: "handwriting" } },
+          { name: "page-369 字體", desc: "星空、工具列和導覽換成 page-369 的字：中文用蘋方（iPhone、iPad、Mac 內建；其他裝置從 Google Fonts 下載長得很像的思源黑體），英文和數字用外掛內附的 JetBrains Mono，不用連網。關掉就用 Obsidian 原本的字體。", control: { type: "toggle", key: "handwriting" } },
           { name: "顯示名稱", control: { type: "toggle", key: "labels" } },
           { name: "在新分頁開啟筆記", control: { type: "toggle", key: "openInNewTab" } },
           { name: "目前筆記模式的範圍", desc: "1 = 只看直接連到的；2 = 再多一層。", control: { type: "slider", key: "localDepth", min: 1, max: 3, step: 1 } },
@@ -189,7 +189,7 @@ class GalaxySettingTab extends PluginSettingTab {
       .setValue(s.linkMode).onChange((v) => { s.linkMode = v as LinkMode; save(); }));
     new Setting(containerEl).setName("外觀").setDesc("類紙：淺色的紙和墨色的星球。深色：適合晚上看。面板、星空和圖表會一起換。")
       .addDropdown((d) => d.addOptions({ ...LOOK_LABELS }).setValue(s.look).onChange((v) => { s.look = v as Look; save(); }));
-    new Setting(containerEl).setName("蘋方字體").setDesc("星空、工具列和導覽使用蘋方字體。iPhone、iPad、Mac 直接用內建的蘋方；其他裝置會從 Google Fonts 下載長得很像的思源黑體。關掉就用 Obsidian 原本的字體，也不會連網。")
+    new Setting(containerEl).setName("page-369 字體").setDesc("星空、工具列和導覽換成 page-369 的字：中文用蘋方（iPhone、iPad、Mac 內建；其他裝置從 Google Fonts 下載長得很像的思源黑體），英文和數字用外掛內附的 JetBrains Mono，不用連網。關掉就用 Obsidian 原本的字體。")
       .addToggle((t) => t.setValue(s.handwriting).onChange((v) => { s.handwriting = v; setBrandFonts(v); save(); }));
     new Setting(containerEl).setName("顯示名稱").addToggle((t) => t.setValue(s.labels).onChange((v) => { s.labels = v; save(); }));
     new Setting(containerEl).setName("在新分頁開啟筆記").addToggle((t) => t.setValue(s.openInNewTab).onChange((v) => { s.openInNewTab = v; save(); }));

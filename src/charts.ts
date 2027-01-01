@@ -640,7 +640,11 @@ export class ChartPanel {
       const ka = local.get(a), kb = local.get(b);
       if (ka === undefined || kb === undefined) continue;
       const pa = P(ka), pb = P(kb);
-      const l = this.svg(linkLayer, "line", { x1: pa.x.toFixed(1), y1: pa.y.toFixed(1), x2: pb.x.toFixed(1), y2: pb.y.toFixed(1), class: "gg-ch-link" });
+      // 連線畫成柔和的弧線；同一個星系的線用那個星系的顏色，跨星系的用灰色
+      const mx = (pa.x + pb.x) / 2, my = (pa.y + pb.y) / 2, bend = 0.14;
+      const qx = mx - (pb.y - pa.y) * bend, qy = my + (pb.x - pa.x) * bend;
+      const sa = this.series!.slot[a], sb = this.series!.slot[b];
+      const l = this.svg(linkLayer, "path", { d: `M${pa.x.toFixed(1)},${pa.y.toFixed(1)} Q${qx.toFixed(1)},${qy.toFixed(1)} ${pb.x.toFixed(1)},${pb.y.toFixed(1)}`, class: sa === sb ? `gg-ch-link is-kin gg-s${sa}` : "gg-ch-link" });
       l.dataset.a = String(a); l.dataset.b = String(b);
     }
     const dotLayer = this.svg(world, "g", {});
